@@ -1,0 +1,6 @@
+{
+  "name": "Sultan Muda 3D — Speedboat OBJ Studio",
+  "description": "Model 3D speedboat Sultan Muda tanpa penumpang lengkap dengan ekspor file Wavefront .OBJ, .MTL, dan tekstur livery.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

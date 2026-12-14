@@ -1,0 +1,12 @@
+{
+	"appId": "com.dolphinstudio.logungrace",
+	"appName": "LOGUNG RACE",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#030816",
+		"allowMixedContent": false
+	}
+}

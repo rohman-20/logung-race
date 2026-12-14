@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LOGUNG RACE</string>
+    <string name="title_activity_main">LOGUNG RACE</string>
+    <string name="package_name">com.dolphinstudio.logungrace</string>
+    <string name="custom_url_scheme">com.dolphinstudio.logungrace</string>
+</resources>
