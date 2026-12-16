@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SpeedboatTextureBundle } from './liveryTextures';
+import { getMarineBoatDetailNormals } from './ultraTextures';
 
 export interface SpeedboatPartMeta {
   id: string;
@@ -455,122 +456,168 @@ export function buildSpeedboatModel(
   root.name = 'Logung_Speedboat';
 
   // ============================================================================
-  // Natural Calibrated Wet Marine Gelcoat & Anisotropic Metal PBR Materials
+  // GTA 6 Next-Gen Calibrated Wet Marine Gelcoat, Anisotropic 316 Steel & Leather PBR
   // ============================================================================
+  const marineNormals = getMarineBoatDetailNormals(isSoftwareGl);
+
+  const applyWaterlineWetness = (mat: THREE.MeshPhysicalMaterial, cacheKey: string) => {
+    mat.customProgramCacheKey = () => cacheKey;
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHullLocalPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHullLocalPos = position;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHullLocalPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Subtle wet waterline refraction & spray-zone sheen along the lower hull chine
+          float _hullWet = 1.0 - smoothstep(0.08, 0.44, vHullLocalPos.y);
+          float _sprayBand = smoothstep(0.18, 0.34, vHullLocalPos.y) * (1.0 - smoothstep(0.34, 0.50, vHullLocalPos.y));
+          diffuseColor.rgb *= mix(1.0, 0.89, _hullWet * 0.58);
+          diffuseColor.rgb += vec3(0.025, 0.04, 0.05) * _sprayBand;`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          float _hullWetR = 1.0 - smoothstep(0.08, 0.46, vHullLocalPos.y);
+          roughnessFactor = mix(roughnessFactor, 0.024, _hullWetR * 0.84);`
+        );
+    };
+  };
+
   const hullWhiteMat = new THREE.MeshPhysicalMaterial({
     name: 'Gelcoat_White_Hull',
-    color: 0xeaeff5,
-    roughness: 0.16,
+    color: 0xdce4ec,
+    roughness: 0.28,
     metalness: 0.04,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.07,
-    ior: 1.52,
-    reflectivity: 0.88,
-    envMapIntensity: 1.05,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.22,
+    ior: 1.50,
+    reflectivity: 0.45,
+    envMapIntensity: 0.48,
   });
+  applyWaterlineWetness(hullWhiteMat, 'speedboat_wet_gelcoat_white_v1');
 
   const hullLiveryMat = new THREE.MeshPhysicalMaterial({
     name: 'Gelcoat_Hull_Sides',
     map: textures.hullSide.texture,
-    roughness: 0.15,
+    roughness: 0.26,
     metalness: 0.06,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.06,
-    ior: 1.54,
-    reflectivity: 0.90,
-    envMapIntensity: 1.10,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.20,
+    ior: 1.50,
+    reflectivity: 0.48,
+    envMapIntensity: 0.52,
   });
+  applyWaterlineWetness(hullLiveryMat, 'speedboat_wet_gelcoat_livery_v1');
 
   const foredeckMat = new THREE.MeshPhysicalMaterial({
     name: 'Gelcoat_Foredeck',
     map: textures.foredeck.texture,
-    roughness: 0.15,
-    metalness: 0.07,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.06,
-    ior: 1.54,
-    reflectivity: 0.90,
-    envMapIntensity: 1.12,
+    roughness: 0.26,
+    metalness: 0.06,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.20,
+    ior: 1.50,
+    reflectivity: 0.48,
+    envMapIntensity: 0.52,
   });
 
   const sideBodonMat = new THREE.MeshPhysicalMaterial({
     name: 'Gelcoat_Side_Bodon',
     map: textures.sideBodon.texture,
-    roughness: 0.15,
+    roughness: 0.26,
     metalness: 0.06,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.06,
-    ior: 1.54,
-    reflectivity: 0.90,
-    envMapIntensity: 1.12,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.20,
+    ior: 1.50,
+    reflectivity: 0.48,
+    envMapIntensity: 0.52,
   });
 
   const royalBlueGelcoatMat = new THREE.MeshPhysicalMaterial({
     name: 'Gelcoat_Royal_Blue',
     color: 0x1354c6,
-    roughness: 0.16,
+    roughness: 0.26,
     metalness: 0.08,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.07,
-    ior: 1.54,
-    reflectivity: 0.90,
-    envMapIntensity: 1.10,
+    clearcoat: 0.44,
+    clearcoatRoughness: 0.20,
+    ior: 1.50,
+    reflectivity: 0.48,
+    envMapIntensity: 0.52,
   });
 
   const cockpitFloorMat = new THREE.MeshStandardMaterial({
     name: 'Cockpit_Nonslip_Floor',
     color: 0xc8d2df,
-    roughness: 0.80,
+    normalMap: marineNormals.deckNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.84,
     metalness: 0.02,
-    envMapIntensity: 0.75,
+    envMapIntensity: 0.42,
   });
 
   const floorPadMat = new THREE.MeshStandardMaterial({
     name: 'Cockpit_EVA_Mat_Gray',
-    color: 0x8a99ad,
-    roughness: 0.86,
+    color: 0x8796aa,
+    normalMap: marineNormals.deckNormal,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughness: 0.88,
     metalness: 0.02,
+    envMapIntensity: 0.38,
   });
 
-  const cockpitTubMat = new THREE.MeshStandardMaterial({
+  const cockpitTubMat = new THREE.MeshPhysicalMaterial({
     name: 'Cockpit_Fiberglass_White',
     color: 0xe2e8f0,
-    roughness: 0.28,
-    metalness: 0.04,
-    envMapIntensity: 0.90,
+    roughness: 0.36,
+    metalness: 0.03,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.48,
   });
 
-  const stainlessMat = new THREE.MeshStandardMaterial({
+  const stainlessMat = new THREE.MeshPhysicalMaterial({
     name: 'Stainless_Steel_316',
-    color: 0xe6ecf4,
-    metalness: 0.94,
-    roughness: 0.14,
-    envMapIntensity: 1.30,
+    color: 0xdce4ee,
+    metalness: 0.88,
+    roughness: 0.26,
+    normalMap: marineNormals.metalBrushedNormal,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    anisotropy: 0.55,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.78,
   });
 
   const windshieldGlassMat = new THREE.MeshPhysicalMaterial({
     name: 'Windshield_Tinted_Acrylic',
     color: 0xffffff,
     map: textures.windshield.texture,
-    roughness: 0.04,
-    metalness: 0.14,
+    roughness: 0.14,
+    metalness: 0.10,
     transparent: true,
-    opacity: isSoftwareGl ? 0.90 : 0.93,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.25,
+    opacity: isSoftwareGl ? 0.90 : 0.92,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.16,
+    ior: 1.48,
+    reflectivity: 0.52,
+    envMapIntensity: 0.72,
     side: THREE.FrontSide,
     depthWrite: true,
   });
 
-  const windshieldEdgeMat = new THREE.MeshStandardMaterial({
+  const windshieldEdgeMat = new THREE.MeshPhysicalMaterial({
     name: 'Windshield_Smoked_Edge',
-    color: 0x070c16,
-    roughness: 0.08,
-    metalness: 0.18,
+    color: 0x060b14,
+    roughness: 0.18,
+    metalness: 0.14,
     transparent: true,
     opacity: isSoftwareGl ? 0.88 : 0.92,
-    envMapIntensity: 1.15,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 0.62,
     side: THREE.FrontSide,
     depthWrite: true,
   });
@@ -578,122 +625,154 @@ export function buildSpeedboatModel(
   const darkTrimMat = new THREE.MeshStandardMaterial({
     name: 'Marine_Trim_Charcoal',
     color: 0x161b24,
-    roughness: 0.44,
+    normalMap: marineNormals.metalBrushedNormal,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.48,
     metalness: 0.26,
-    envMapIntensity: 1.05,
+    envMapIntensity: 0.58,
   });
 
   const blackRubberMat = new THREE.MeshStandardMaterial({
     name: 'Marine_Rubber_Black',
-    color: 0x12151b,
-    roughness: 0.78,
-    metalness: 0.05,
-  });
-
-  const biminiCanvasMat = new THREE.MeshStandardMaterial({
-    name: 'Bimini_Canvas_Black',
-    color: 0x171b24,
-    roughness: 0.88,
+    color: 0x11141a,
+    roughness: 0.80,
     metalness: 0.04,
   });
 
-  const orangeShackleMat = new THREE.MeshStandardMaterial({
+  const biminiCanvasMat = new THREE.MeshPhysicalMaterial({
+    name: 'Bimini_Canvas_Black',
+    color: 0x151a24,
+    normalMap: marineNormals.leatherNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.86,
+    metalness: 0.03,
+    sheen: 0.42,
+    sheenRoughness: 0.72,
+    sheenColor: new THREE.Color('#3a4860'),
+  });
+
+  const orangeShackleMat = new THREE.MeshPhysicalMaterial({
     name: 'Bow_Shackle_Orange',
     color: 0xea580c,
-    roughness: 0.30,
-    metalness: 0.52,
-    envMapIntensity: 1.25,
+    roughness: 0.36,
+    metalness: 0.45,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 0.65,
   });
 
   const redAccentMat = new THREE.MeshStandardMaterial({
     name: 'NavLight_Port_Red',
     color: 0xef4444,
-    roughness: 0.18,
-    metalness: 0.15,
-    emissive: 0x991b1b,
-    emissiveIntensity: 0.85,
+    roughness: 0.22,
+    metalness: 0.10,
+    emissive: 0xdc2626,
+    emissiveIntensity: 1.35,
   });
 
   const greenAccentMat = new THREE.MeshStandardMaterial({
     name: 'NavLight_Starboard_Green',
     color: 0x22c55e,
-    roughness: 0.18,
-    metalness: 0.15,
-    emissive: 0x166534,
-    emissiveIntensity: 0.85,
+    roughness: 0.22,
+    metalness: 0.10,
+    emissive: 0x16a34a,
+    emissiveIntensity: 1.35,
   });
 
   const anchorLightMat = new THREE.MeshStandardMaterial({
     name: 'Anchor_Light_Lens',
     color: 0xf8fafc,
-    roughness: 0.12,
+    roughness: 0.18,
     metalness: 0.05,
-    emissive: 0xf8fafc,
-    emissiveIntensity: 0.75,
+    emissive: 0xfff8e6,
+    emissiveIntensity: 1.10,
   });
 
-  const tealHubMat = new THREE.MeshStandardMaterial({
+  const tealHubMat = new THREE.MeshPhysicalMaterial({
     name: 'Steering_Hub_Teal',
     color: 0x14b8a6,
-    roughness: 0.22,
-    metalness: 0.82,
-    envMapIntensity: 1.35,
+    roughness: 0.30,
+    metalness: 0.72,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.72,
   });
 
-  const whiteVinylMat = new THREE.MeshStandardMaterial({
+  const whiteVinylMat = new THREE.MeshPhysicalMaterial({
     name: 'Marine_Vinyl_White',
-    color: 0xf6f8fb,
-    roughness: 0.54,
+    color: 0xedf1f6,
+    normalMap: marineNormals.leatherNormal,
+    normalScale: new THREE.Vector2(0.52, 0.52),
+    roughness: 0.62,
     metalness: 0.02,
+    sheen: 0.20,
+    sheenRoughness: 0.68,
+    sheenColor: new THREE.Color('#eef2f6'),
+    envMapIntensity: 0.45,
   });
 
-  const blueVinylMat = new THREE.MeshStandardMaterial({
+  const blueVinylMat = new THREE.MeshPhysicalMaterial({
     name: 'Marine_Vinyl_Cobalt',
     color: 0x124096,
-    roughness: 0.50,
-    metalness: 0.04,
+    normalMap: marineNormals.leatherNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.58,
+    metalness: 0.03,
+    sheen: 0.22,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color('#4a82e0'),
+    envMapIntensity: 0.48,
   });
 
-  const dashboardMat = new THREE.MeshStandardMaterial({
+  const dashboardMat = new THREE.MeshPhysicalMaterial({
     name: 'Helm_Dashboard_Cluster',
     map: textures.dashboard.texture,
-    roughness: 0.34,
-    metalness: 0.14,
-    envMapIntensity: 1.10,
+    roughness: 0.38,
+    metalness: 0.12,
+    clearcoat: 0.30,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.58,
   });
 
   const outboardCowlMat = new THREE.MeshPhysicalMaterial({
     name: 'Yamaha_Outboard_Cowling',
     map: textures.outboard.texture,
-    roughness: 0.16,
-    metalness: 0.46,
-    clearcoat: 0.90,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 1.45,
+    roughness: 0.26,
+    metalness: 0.40,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.20,
+    envMapIntensity: 0.72,
   });
 
-  const outboardMetalMat = new THREE.MeshStandardMaterial({
+  const outboardMetalMat = new THREE.MeshPhysicalMaterial({
     name: 'Yamaha_Metallic_SlateGray',
     color: 0x5c6674,
-    roughness: 0.24,
-    metalness: 0.66,
-    envMapIntensity: 1.30,
+    normalMap: marineNormals.metalBrushedNormal,
+    normalScale: new THREE.Vector2(0.30, 0.30),
+    roughness: 0.34,
+    metalness: 0.62,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 0.68,
   });
 
-  const whitePropMat = new THREE.MeshStandardMaterial({
+  const whitePropMat = new THREE.MeshPhysicalMaterial({
     name: 'Yamaha_Propeller_White',
-    color: 0xeef2f7,
-    roughness: 0.22,
-    metalness: 0.26,
-    envMapIntensity: 1.25,
+    color: 0xe6ecf4,
+    roughness: 0.30,
+    metalness: 0.24,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 0.62,
   });
 
-  const brassMat = new THREE.MeshStandardMaterial({
+  const brassMat = new THREE.MeshPhysicalMaterial({
     name: 'Marine_Brass_Hardware',
-    color: 0xd4aa52,
-    roughness: 0.24,
-    metalness: 0.90,
-    envMapIntensity: 1.40,
+    color: 0xd9af55,
+    roughness: 0.32,
+    metalness: 0.84,
+    anisotropy: 0.42,
+    envMapIntensity: 0.75,
   });
 
   const materials: Record<string, THREE.Material> = {

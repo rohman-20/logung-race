@@ -16,13 +16,18 @@ import {
   AiDifficulty,
   BOAT_CATALOG,
   BoatClassSpec,
+  BoatCustomLivery,
   BoatUpgradeLevels,
   computeEffectiveStats,
   GameMode,
   getBoatSpecById,
+  hasCustomLiveryChanges,
   PAINT_SWATCHES,
+  TimeOfDay,
+  WeatherType,
 } from './gameStore';
 import { OnlineBoatTelemetry, OnlinePlayerInfo } from './multiplayerClient';
+import { createVolumetricSprayTexture } from './ultraTextures';
 
 export type RacePhase = 'splash' | 'menu' | 'garage' | 'countdown' | 'racing' | 'paused' | 'finished';
 
@@ -164,6 +169,8 @@ interface BoatAgent {
     uSteer: { value: number };
     uBoost: { value: number };
     uNight: { value: number };
+    uSunDir: { value: THREE.Vector3 };
+    uSunColor: { value: THREE.Color };
   };
   boatShadowMesh: THREE.Mesh;
   boatShadowMat: THREE.MeshBasicMaterial;
@@ -215,6 +222,7 @@ interface BoatAgent {
 
 interface OnlineRemoteBoat {
   playerId: string;
+  boatId: string;
   slotIndex: number;
   agent: BoatAgent;
   textures: SpeedboatTextureBundle;
@@ -324,7 +332,7 @@ export class SpeedboatRaceEngine {
   private activeDifficulty: AiDifficulty = 'normal';
   private activeEventId: string | undefined;
   private activeTrackId: number | undefined;
-  private activeEventTitle = 'Balap Cepat Waduk Logung';
+  private activeEventTitle = 'Balap Cepat BENDUNG LOGUNG';
   private activeRewards = { first: 2500, second: 1500, third: 900 };
   private challengeLimitMs = 68000;
   private prizeEarned = 0;
@@ -359,7 +367,8 @@ export class SpeedboatRaceEngine {
   private particleCursor = 0;
   private readonly sprayDummy = new THREE.Object3D();
   private readonly sprayGeo: THREE.BufferGeometry;
-  private readonly sprayMat: THREE.Material;
+  private readonly sprayTex: THREE.CanvasTexture;
+  private readonly sprayMat: THREE.MeshLambertMaterial;
   private readonly wakeGeo: THREE.BufferGeometry;
   private readonly wakeMats: THREE.ShaderMaterial[] = [];
   private readonly boatShadowGeo: THREE.BufferGeometry;
@@ -431,10 +440,10 @@ export class SpeedboatRaceEngine {
       })
     );
 
-    // Bow headlight for Night & Rain driving
-    this.bowSpotLight = new THREE.SpotLight('#e0f2fe', 0, 95, Math.PI / 5, 0.55, 1.2);
-    this.bowSpotLight.position.set(0, 1.15, 2.35);
-    this.bowSpotTarget.position.set(0, -0.5, 22);
+    // Powerful wide-beam bow headlight for clear Night & Rain visibility
+    this.bowSpotLight = new THREE.SpotLight('#eef6ff', 0, 165, Math.PI / 3.4, 0.62, 0.72);
+    this.bowSpotLight.position.set(0, 1.35, 2.35);
+    this.bowSpotTarget.position.set(0, -0.45, 36);
     this.agents[0].tiltGroup.add(this.bowSpotLight);
     this.agents[0].tiltGroup.add(this.bowSpotTarget);
     this.bowSpotLight.target = this.bowSpotTarget;
@@ -475,20 +484,25 @@ export class SpeedboatRaceEngine {
       );
     });
 
-    // 3. Build Lightweight Instanced Water Wake & Rooster-Tail Spray Pool
-    const maxParticles = isSoftwareGl ? 100 : 210;
-    this.sprayGeo = new THREE.IcosahedronGeometry(0.36, 0);
+    // 3. Build Volumetric Sunlit Liquid Water-Spray & Rooster-Tail Mist Pool (3-plane crossed puffs)
+    const maxParticles = isSoftwareGl ? 110 : 320;
+    this.sprayGeo = this.createVolumetricSprayGeometry();
+    this.sprayTex = createVolumetricSprayTexture();
     this.sprayMat = new THREE.MeshLambertMaterial({
-      color: '#eaf7fc',
-      emissive: '#9ad5ee',
-      emissiveIntensity: 0.08,
+      map: this.sprayTex,
+      color: '#f4fbff',
+      emissive: '#bde8fb',
+      emissiveIntensity: 0.16,
       transparent: true,
-      opacity: 0.66,
+      opacity: 0.72,
       depthWrite: false,
+      alphaTest: 0.02,
+      side: THREE.DoubleSide,
     });
     this.sprayMesh = new THREE.InstancedMesh(this.sprayGeo, this.sprayMat, maxParticles);
     this.sprayMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.sprayMesh.frustumCulled = false;
+    this.sprayMesh.renderOrder = 3;
     this.sprayMesh.name = 'Water_Wake_Spray_Pool';
 
     for (let i = 0; i < maxParticles; i++) {
@@ -646,7 +660,8 @@ export class SpeedboatRaceEngine {
   public applyPlayerBoatConfig(
     spec: BoatClassSpec,
     upgrades: BoatUpgradeLevels,
-    customColorHex?: string
+    customColorHex?: string,
+    customLivery?: BoatCustomLivery
   ): void {
     const player = this.agents[0];
     if (!player) return;
@@ -659,13 +674,46 @@ export class SpeedboatRaceEngine {
     player.stabilityFactor = 0.8 + (eff.stability / 100) * 0.4;
     player.nitroDrainRate = 34 - (eff.nitro / 100) * 12;
     player.nitroRefillRate = 6.0 + (eff.nitro / 100) * 4.5;
-    player.name = spec.name;
+
+    const customNameClean = customLivery?.customText?.trim() ?? '';
+    const displayHullName = customNameClean.length > 0 ? customNameClean : spec.name;
+    player.name = displayHullName;
 
     this.audio.setEngineClassHp(spec.engineHp);
 
-    // Swap live hull/bodon/foredeck texture with exact boat color combination & hull name lettering
-    const hasCustomOverride = Boolean(customColorHex && customColorHex.trim().length > 0);
-    const activeColor = hasCustomOverride ? customColorHex! : spec.defaultColor;
+    // Resolve active livery & colors (customLivery takes priority over legacy customColorHex)
+    const liveryEdited = hasCustomLiveryChanges(customLivery);
+    const legacyColor = customColorHex?.trim() ?? '';
+    const rawPrimary = customLivery?.primaryColor?.trim() || legacyColor;
+    const rawSecondary = customLivery?.secondaryColor?.trim() || '';
+    const rawAccent = customLivery?.accentColor?.trim() || '';
+    const hasPrimaryOverride = rawPrimary.length > 0;
+    const hasSecondaryOverride = rawSecondary.length > 0;
+    const hasAccentOverride = rawAccent.length > 0;
+
+    const activeColor = hasPrimaryOverride ? rawPrimary : spec.defaultColor;
+    const activeSecondary = hasSecondaryOverride
+      ? rawSecondary
+      : hasPrimaryOverride && !liveryEdited
+      ? PAINT_SWATCHES.find((s) => s.primary.toLowerCase() === activeColor.toLowerCase())?.dark ??
+        spec.secondaryColor
+      : spec.secondaryColor;
+    const activeAccent = hasAccentOverride
+      ? rawAccent
+      : hasPrimaryOverride && !liveryEdited
+      ? PAINT_SWATCHES.find((s) => s.primary.toLowerCase() === activeColor.toLowerCase())?.accent ??
+        spec.accentColor
+      : spec.accentColor;
+
+    // Derive darkened shade for gelcoat depth & driver suit
+    const darkTmp = new THREE.Color(activeColor);
+    const activeLuminance = darkTmp.r * 0.299 + darkTmp.g * 0.587 + darkTmp.b * 0.114;
+    const isLightPrimary = activeLuminance > 0.66;
+    const computedDark = `#${darkTmp.clone().multiplyScalar(0.56).getHexString()}`;
+    const swatch = hasPrimaryOverride
+      ? PAINT_SWATCHES.find((s) => s.primary.toLowerCase() === activeColor.toLowerCase())
+      : undefined;
+    const activeDark = hasPrimaryOverride ? (swatch?.dark ?? computedDark) : spec.darkColor;
 
     if (this.customPlayerTextureBundle) {
       this.customPlayerTextureBundle.hullSide.texture.dispose();
@@ -680,34 +728,49 @@ export class SpeedboatRaceEngine {
       this.customPlayerTextureBundle = null;
     }
 
-    const swatch = hasCustomOverride
-      ? PAINT_SWATCHES.find((s) => s.primary === activeColor)
-      : undefined;
-    const isLightPrimary = activeColor.toLowerCase() === '#f8fafc';
-    const isDolphinsPhotoLivery = !hasCustomOverride && spec.id === 'dolphins';
+    const chosenPattern = customLivery?.pattern ?? 'default';
+    const isDolphinsPhotoLivery =
+      spec.id === 'dolphins' && !liveryEdited && !hasPrimaryOverride;
+    const resolvedLiveryPattern =
+      chosenPattern !== 'default'
+        ? chosenPattern
+        : hasPrimaryOverride && !liveryEdited
+        ? 'solid'
+        : spec.colorPattern;
+
+    const raceNumberClean = customLivery?.raceNumber?.trim() ?? '';
     const customBundle = createRivalTextureBundle(
       this.basePlayerTextures,
       {
         id: spec.id,
-        name: spec.name,
+        name: displayHullName,
         primaryColor: activeColor,
-        secondaryColor: hasCustomOverride ? (swatch?.dark ?? spec.secondaryColor) : spec.secondaryColor,
-        tertiaryColor: spec.tertiaryColor,
-        darkColor: swatch?.dark ?? spec.darkColor,
-        accentColor: swatch?.accent ?? spec.accentColor,
-        hullTextColor: hasCustomOverride
-          ? isLightPrimary
-            ? '#0f172a'
-            : '#ffffff'
-          : spec.hullTextColor,
-        hullTextStroke: hasCustomOverride
-          ? isLightPrimary
-            ? '#ffffff'
-            : '#0f172a'
-          : spec.hullTextStroke,
-        colorPattern: hasCustomOverride ? 'solid' : spec.colorPattern,
+        secondaryColor: activeSecondary,
+        tertiaryColor: hasSecondaryOverride ? activeDark : spec.tertiaryColor,
+        darkColor: activeDark,
+        accentColor: activeAccent,
+        hullTextColor:
+          hasPrimaryOverride || liveryEdited
+            ? isLightPrimary
+              ? '#0f172a'
+              : '#ffffff'
+            : spec.hullTextColor,
+        hullTextStroke:
+          hasPrimaryOverride || liveryEdited
+            ? isLightPrimary
+              ? '#ffffff'
+              : '#0f172a'
+            : spec.hullTextStroke,
+        colorPattern:
+          resolvedLiveryPattern === 'solid' ||
+          resolvedLiveryPattern === 'two_tone' ||
+          resolvedLiveryPattern === 'tri_tone'
+            ? resolvedLiveryPattern
+            : 'two_tone',
+        liveryPattern: resolvedLiveryPattern,
         customLivery: isDolphinsPhotoLivery ? 'dolphins_photo' : undefined,
-        numberLabel: String(spec.engineHp),
+        numberLabel: raceNumberClean || String(spec.engineHp),
+        showRaceNumber: raceNumberClean.length > 0,
       },
       this.maxAnisotropy
     );
@@ -717,27 +780,17 @@ export class SpeedboatRaceEngine {
     const seatPrimary = isDolphinsPhotoLivery ? '#f8fafc' : activeColor;
     const seatSecondary = isDolphinsPhotoLivery
       ? '#38bdf8'
-      : hasCustomOverride
-      ? swatch?.dark ?? spec.darkColor
-      : spec.colorPattern === 'solid'
-      ? spec.secondaryColor
-      : spec.secondaryColor;
-    const driverSuitColor = hasCustomOverride
-      ? swatch?.dark ?? spec.darkColor
-      : isDolphinsPhotoLivery
+      : resolvedLiveryPattern === 'solid'
+      ? activeDark
+      : activeSecondary;
+    const driverSuitColor = isDolphinsPhotoLivery
       ? '#0284c7'
-      : spec.colorPattern === 'tri_tone' && spec.tertiaryColor
-      ? spec.tertiaryColor
-      : spec.colorPattern === 'solid'
-      ? spec.darkColor
-      : spec.secondaryColor;
-    const driverStripeColor = hasCustomOverride
-      ? swatch?.accent ?? spec.accentColor
-      : isDolphinsPhotoLivery
-      ? '#f8fafc'
-      : spec.colorPattern === 'solid'
-      ? spec.accentColor
-      : spec.secondaryColor;
+      : resolvedLiveryPattern === 'carbon_sport'
+      ? '#0f172a'
+      : resolvedLiveryPattern === 'solid'
+      ? activeDark
+      : activeSecondary;
+    const driverStripeColor = isDolphinsPhotoLivery ? '#f8fafc' : activeAccent;
 
     const mats = player.assembly.materials;
     if (mats.hullLiveryMat instanceof THREE.MeshStandardMaterial) {
@@ -774,9 +827,12 @@ export class SpeedboatRaceEngine {
     });
   }
 
+  private currentSunDir = new THREE.Vector3(-0.5, 0.72, 0.48).normalize();
+  private currentSunColor = new THREE.Color('#fff5dc');
+
   public setNightLights(enabled: boolean): void {
     this.isNightLights = enabled;
-    this.bowSpotLight.intensity = enabled ? 42 : 0;
+    this.bowSpotLight.intensity = enabled ? 185 : 0;
     this.agents.forEach((a) => {
       if (a.headlightGlow) a.headlightGlow.visible = enabled;
       a.wakeUniforms.uNight.value = enabled ? 1.0 : 0.0;
@@ -784,6 +840,46 @@ export class SpeedboatRaceEngine {
     this.onlineRemotes.forEach((r) => {
       if (r.agent.headlightGlow) r.agent.headlightGlow.visible = enabled;
       r.agent.wakeUniforms.uNight.value = enabled ? 1.0 : 0.0;
+    });
+  }
+
+  public syncEnvironment(
+    timeOfDay: TimeOfDay,
+    weather: WeatherType,
+    sunDir: THREE.Vector3
+  ): void {
+    this.currentSunDir.copy(sunDir).normalize();
+    const sunScale = weather === 'rain' ? 0.35 : weather === 'cloudy' ? 0.62 : 1.0;
+
+    if (timeOfDay === 'sunset') {
+      this.currentSunColor.set('#ff9e58').multiplyScalar(sunScale);
+      this.sprayMat.color.set('#ffe4cc');
+      this.sprayMat.emissive.set('#f59a5c');
+      this.sprayMat.emissiveIntensity = weather === 'rain' ? 0.10 : 0.24;
+    } else if (timeOfDay === 'morning') {
+      this.currentSunColor.set('#ffe4b8').multiplyScalar(sunScale);
+      this.sprayMat.color.set('#fff8ee');
+      this.sprayMat.emissive.set('#d4e8f5');
+      this.sprayMat.emissiveIntensity = weather === 'rain' ? 0.10 : 0.20;
+    } else if (timeOfDay === 'night') {
+      this.currentSunColor.set('#9ec2fa').multiplyScalar(sunScale * 0.75);
+      this.sprayMat.color.set('#90b0d4');
+      this.sprayMat.emissive.set('#365a8a');
+      this.sprayMat.emissiveIntensity = 0.22;
+    } else {
+      this.currentSunColor.set('#fff5dc').multiplyScalar(sunScale);
+      this.sprayMat.color.set(weather === 'rain' ? '#cfe0ea' : '#f4fbff');
+      this.sprayMat.emissive.set(weather === 'rain' ? '#7a9ab0' : '#bde8fb');
+      this.sprayMat.emissiveIntensity = weather === 'rain' ? 0.09 : 0.18;
+    }
+
+    this.agents.forEach((a) => {
+      a.wakeUniforms.uSunDir.value.copy(this.currentSunDir);
+      a.wakeUniforms.uSunColor.value.copy(this.currentSunColor);
+    });
+    this.onlineRemotes.forEach((r) => {
+      r.agent.wakeUniforms.uSunDir.value.copy(this.currentSunDir);
+      r.agent.wakeUniforms.uSunColor.value.copy(this.currentSunColor);
     });
   }
 
@@ -965,6 +1061,7 @@ export class SpeedboatRaceEngine {
 
       this.onlineRemotes.set(info.id, {
         playerId: info.id,
+        boatId: catalogSpec.id,
         slotIndex: info.slotIndex,
         agent,
         textures: texBundle,
@@ -1098,6 +1195,8 @@ export class SpeedboatRaceEngine {
       uSteer: { value: 0 },
       uBoost: { value: 0 },
       uNight: { value: this.isNightLights ? 1.0 : 0.0 },
+      uSunDir: { value: this.currentSunDir.clone() },
+      uSunColor: { value: this.currentSunColor.clone() },
     };
 
     const material = new THREE.ShaderMaterial({
@@ -1117,6 +1216,7 @@ export class SpeedboatRaceEngine {
         varying float vPropJet;
         varying float vRidge;
         varying float vIdleRing;
+        varying vec3 vWorldPos;
 
         void main() {
           vUv = uv;
@@ -1160,7 +1260,9 @@ export class SpeedboatRaceEngine {
           vIdleRing = idleMask * ringWave;
 
           vec3 transformed = vec3(xPos, totalH, zPos);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
+          vec4 wp = modelMatrix * vec4(transformed, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
@@ -1169,12 +1271,15 @@ export class SpeedboatRaceEngine {
         uniform float uRpm;
         uniform float uBoost;
         uniform float uNight;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
 
         varying vec2 vUv;
         varying float vWaveH;
         varying float vPropJet;
         varying float vRidge;
         varying float vIdleRing;
+        varying vec3 vWorldPos;
 
         // Lightweight procedural churning water-foam turbulence
         float foamNoise(vec2 p) {
@@ -1212,31 +1317,37 @@ export class SpeedboatRaceEngine {
             0.0,
             1.0
           );
-          float crispCrest = smoothstep(0.30, 0.78, whiteMask);
+          float crispCrest = smoothstep(0.28, 0.78, whiteMask);
 
-          // Day vs Night natural marine water & foam palette
-          vec3 aquaDay = vec3(0.16, 0.59, 0.72);
-          vec3 aquaNight = vec3(0.07, 0.20, 0.32);
-          vec3 foamDay = vec3(0.94, 0.99, 1.0);
+          // Day vs Night natural marine water & foam palette + sun-tinted aerated crests
+          vec3 aquaDay = vec3(0.14, 0.56, 0.68);
+          vec3 aquaNight = vec3(0.06, 0.19, 0.30);
+          vec3 foamDay = mix(vec3(0.92, 0.98, 1.0), uSunColor * 1.08, 0.34);
           vec3 foamNight = vec3(0.56, 0.72, 0.88);
-          vec3 boostTint = vec3(0.68, 0.96, 1.0);
+          vec3 boostTint = vec3(0.66, 0.96, 1.0);
 
           vec3 baseAqua = mix(aquaDay, aquaNight, uNight);
           vec3 crestFoam = mix(foamDay, foamNight, uNight);
           crestFoam = mix(crestFoam, boostTint, uBoost * 0.28);
 
           vec3 color = mix(baseAqua, crestFoam, crispCrest);
-          // Bright specular shimmer on high 3D wave peaks
-          color += vec3(0.14, 0.18, 0.20) * smoothstep(0.24, 0.56, vWaveH) * (1.0 - uNight * 0.55);
+
+          // Directional sunlight specular shimmer & backlit foam sparkle on churning wave peaks
+          vec3 vDir = normalize(cameraPosition - vWorldPos);
+          vec3 hVec = normalize(uSunDir + vDir);
+          vec3 approxN = normalize(vec3((turb - 0.5) * 0.65, 1.0, (vWaveH - 0.18) * 0.8));
+          float sunGlint = pow(max(dot(approxN, hVec), 0.0), 42.0) * smoothstep(0.12, 0.62, whiteMask);
+          float backScatter = pow(max(dot(-vDir, uSunDir), 0.0), 3.0) * smoothstep(0.20, 0.55, vWaveH);
+          color += uSunColor * (sunGlint * 0.68 + backScatter * 0.26);
 
           // Smooth feathered fade on all borders (zero hard edges)
           float edgeX = smoothstep(1.0, 0.68, absX);
           float startFade = smoothstep(0.0, 0.045, v);
           float tailFade = smoothstep(1.0, 0.32, v);
 
-          float alpha = (innerTrough * 0.34 * clamp(0.25 + uSpeed * 0.85, 0.0, 1.0) + whiteMask * 0.84)
+          float alpha = (innerTrough * 0.34 * clamp(0.25 + uSpeed * 0.85, 0.0, 1.0) + whiteMask * 0.86)
             * edgeX * startFade * tailFade;
-          alpha = clamp(alpha, 0.0, 0.92);
+          alpha = clamp(alpha, 0.0, 0.94);
 
           if (alpha < 0.015) discard;
           gl_FragColor = vec4(color, alpha);
@@ -1527,7 +1638,7 @@ export class SpeedboatRaceEngine {
       this.audio.setBgmMode('ambient');
       this.lapBannerText =
         opts.mode === 'free_roam'
-          ? 'JELAJAH BEBAS WADUK LOGUNG'
+          ? 'JELAJAH BEBAS BENDUNG LOGUNG'
           : 'MODE LATIHAN SPEEDBOAT';
       this.lapBannerTimer = 2.4;
       this.audio.speakCommentary('free_roam_start', { boatName: playerBoatName });
@@ -1551,21 +1662,21 @@ export class SpeedboatRaceEngine {
   private getModeDefaultTitle(mode: GameMode): string {
     switch (mode) {
       case 'career':
-        return 'Career Mode · Waduk Logung';
+        return 'Career Mode · BENDUNG LOGUNG';
       case 'championship':
         return 'Championship Cup Kudus';
       case 'time_trial':
         return 'Time Trial · Rekor Waktu';
       case 'free_roam':
-        return 'Free Roam · Jelajah Waduk';
+        return 'Free Roam · Jelajah BENDUNG LOGUNG';
       case 'challenge':
         return 'Challenge · Sprint 8 Checkpoint';
       case 'practice':
         return 'Practice · Latihan Kemudi';
       case 'online_multiplayer':
-        return 'Mabar Online · Waduk Logung';
+        return 'Mabar Online · BENDUNG LOGUNG';
       default:
-        return 'Quick Race · Waduk Logung';
+        return 'Quick Race · BENDUNG LOGUNG';
     }
   }
 
@@ -1972,40 +2083,88 @@ export class SpeedboatRaceEngine {
     const closest = this.world.findClosestTrackSample(a.pos.x, a.pos.z, a.closestSampleIdx);
     a.closestSampleIdx = closest.index;
 
-    // Free Roam permits wider shoreline exploration right up to the dry hill edge
-    const channelAllowance =
-      this.activeMode === 'free_roam'
-        ? closest.sample.halfWidth + 5.5
-        : closest.sample.halfWidth - 1.0;
+    // Free Roam permits cruising freely across the entire open Waduk Logung lake up to real shorelines
     const absLat = Math.abs(closest.lateralOffset);
     const groundY = this.world.groundHeightAt(a.pos.x, a.pos.z);
 
-    if (absLat > channelAllowance || groundY > -0.5) {
-      const sign = closest.lateralOffset >= 0 ? 1 : -1;
-      const clampLat = Math.min(absLat, channelAllowance);
-      a.pos.x = closest.sample.pos.x + closest.sample.right.x * sign * clampLat;
-      a.pos.z = closest.sample.pos.z + closest.sample.right.z * sign * clampLat;
-
-      const outwardDot =
-        a.vel.x * (closest.sample.right.x * sign) + a.vel.z * (closest.sample.right.z * sign);
-      if (outwardDot > 0) {
-        a.vel.x -= closest.sample.right.x * sign * outwardDot * 1.35;
-        a.vel.z -= closest.sample.right.z * sign * outwardDot * 1.35;
-      }
-      a.vel.multiplyScalar(0.84);
-
-      if (allowDamageAndAlerts && a.isPlayer && a.bumpCooldown <= 0) {
-        this.audio.playSplashBump();
-        a.health = Math.max(15, a.health - Math.min(9, Math.round(Math.abs(vFwd) * 0.35)));
-        if (this.vibrationEnabled && typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate(45);
+    if (this.activeMode === 'free_roam') {
+      // Keep boats bouncing cleanly off the sloped white limestone dam (-X) & horizontal spillway (+X) waterline on the South shore
+      const damWaterlineZ = -432 + (a.pos.x + 48) * 0.033;
+      const hitDamWall = a.pos.x > -340 && a.pos.x < 168 && a.pos.z < damWaterlineZ;
+      if (hitDamWall) {
+        a.pos.z = damWaterlineZ + 1.2;
+        if (a.vel.z < 0) {
+          a.vel.z = -a.vel.z * 0.35 + 1.5;
         }
-        a.bumpCooldown = 0.45;
-      }
+        a.vel.multiplyScalar(0.84);
+        if (allowDamageAndAlerts && a.isPlayer && a.bumpCooldown <= 0) {
+          this.audio.playSplashBump();
+          a.bumpCooldown = 0.45;
+        }
+      } else if (groundY > -0.5) {
+        const eps = 1.8;
+        const gx =
+          this.world.groundHeightAt(a.pos.x + eps, a.pos.z) -
+          this.world.groundHeightAt(a.pos.x - eps, a.pos.z);
+        const gz =
+          this.world.groundHeightAt(a.pos.x, a.pos.z + eps) -
+          this.world.groundHeightAt(a.pos.x, a.pos.z - eps);
+        const gLen = Math.hypot(gx, gz);
+        const sign = closest.lateralOffset >= 0 ? 1 : -1;
+        const nx = gLen > 1e-4 ? -gx / gLen : -closest.sample.right.x * sign;
+        const nz = gLen > 1e-4 ? -gz / gLen : -closest.sample.right.z * sign;
 
-      // Hard slam into the shoreline bank flips the speedboat briefly before quick auto-recovery
-      if (outwardDot > 9.5 && a.capsizeCooldown <= 0) {
-        this.triggerCapsize(a, -sign);
+        a.pos.x += nx * 1.4;
+        a.pos.z += nz * 1.4;
+
+        const intoShoreDot = -(a.vel.x * nx + a.vel.z * nz);
+        if (intoShoreDot > 0) {
+          a.vel.x += nx * intoShoreDot * 1.35;
+          a.vel.z += nz * intoShoreDot * 1.35;
+        }
+        a.vel.multiplyScalar(0.84);
+
+        if (allowDamageAndAlerts && a.isPlayer && a.bumpCooldown <= 0) {
+          this.audio.playSplashBump();
+          a.health = Math.max(15, a.health - Math.min(9, Math.round(Math.abs(vFwd) * 0.35)));
+          if (this.vibrationEnabled && typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate(45);
+          }
+          a.bumpCooldown = 0.45;
+        }
+        if (intoShoreDot > 9.5 && a.capsizeCooldown <= 0) {
+          this.triggerCapsize(a, -sign);
+        }
+      }
+    } else {
+      const channelAllowance = closest.sample.halfWidth - 1.0;
+      if (absLat > channelAllowance || groundY > -0.5) {
+        const sign = closest.lateralOffset >= 0 ? 1 : -1;
+        const clampLat = Math.min(absLat, channelAllowance);
+        a.pos.x = closest.sample.pos.x + closest.sample.right.x * sign * clampLat;
+        a.pos.z = closest.sample.pos.z + closest.sample.right.z * sign * clampLat;
+
+        const outwardDot =
+          a.vel.x * (closest.sample.right.x * sign) + a.vel.z * (closest.sample.right.z * sign);
+        if (outwardDot > 0) {
+          a.vel.x -= closest.sample.right.x * sign * outwardDot * 1.35;
+          a.vel.z -= closest.sample.right.z * sign * outwardDot * 1.35;
+        }
+        a.vel.multiplyScalar(0.84);
+
+        if (allowDamageAndAlerts && a.isPlayer && a.bumpCooldown <= 0) {
+          this.audio.playSplashBump();
+          a.health = Math.max(15, a.health - Math.min(9, Math.round(Math.abs(vFwd) * 0.35)));
+          if (this.vibrationEnabled && typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate(45);
+          }
+          a.bumpCooldown = 0.45;
+        }
+
+        // Hard slam into the shoreline bank flips the speedboat briefly before quick auto-recovery
+        if (outwardDot > 9.5 && a.capsizeCooldown <= 0) {
+          this.triggerCapsize(a, -sign);
+        }
       }
     }
 
@@ -2834,6 +2993,51 @@ export class SpeedboatRaceEngine {
     p.size = size;
   }
 
+  /**
+   * Builds a 3-plane crossed volumetric mist puff geometry so spray & rooster-tail bursts
+   * read as lush, soft, sunlit liquid clouds from every camera angle (zero faceted rocks!).
+   */
+  private createVolumetricSprayGeometry(): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const r = 0.72;
+    const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+
+    angles.forEach((ang, planeIdx) => {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const baseV = planeIdx * 4;
+      const corners: [number, number][] = [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+      ];
+      const quadUvs: [number, number][] = [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ];
+      for (let i = 0; i < 4; i++) {
+        const [lx, ly] = corners[i];
+        positions.push(lx * ca, ly, lx * sa);
+        normals.push(0, 1, 0);
+        uvs.push(quadUvs[i][0], quadUvs[i][1]);
+      }
+      indices.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+    });
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  }
+
   private updateSprayParticles(dt: number): void {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
@@ -2848,21 +3052,57 @@ export class SpeedboatRaceEngine {
         continue;
       }
 
-      p.vy -= 5.8 * dt;
+      p.vy -= 5.6 * dt;
       p.x += p.vx * dt;
-      p.y = Math.max(0.05, p.y + p.vy * dt);
+      p.y = Math.max(0.06, p.y + p.vy * dt);
       p.z += p.vz * dt;
-      p.vx *= 0.96;
-      p.vz *= 0.96;
+      p.vx *= 0.955;
+      p.vz *= 0.955;
 
       const t = p.age / p.life;
-      const scale = p.size * (0.65 + t * 1.15) * (1 - t);
+      // Expanding fine mist cloud that billows smoothly and evaporates cleanly
+      const scale = p.size * (0.55 + t * 1.65) * Math.pow(1 - t, 0.72);
       this.sprayDummy.position.set(p.x, p.y, p.z);
+      this.sprayDummy.rotation.set(t * 0.6, i * 1.13 + t * 1.8, t * 0.45);
       this.sprayDummy.scale.setScalar(Math.max(0.01, scale));
       this.sprayDummy.updateMatrix();
       this.sprayMesh.setMatrixAt(i, this.sprayDummy.matrix);
     }
     this.sprayMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  public getVisualTelemetry(): {
+    time: number;
+    speedRatio: number;
+    isBoosting: boolean;
+    splashIntensity: number;
+  } {
+    const player = this.agents[0];
+    if (!player) {
+      return { time: this.simTime, speedRatio: 0, isBoosting: false, splashIntensity: 0 };
+    }
+    const speedRatio = THREE.MathUtils.clamp(
+      Math.abs(player.speedForward) / Math.max(12, player.topSpeedMs),
+      0,
+      1.35
+    );
+    const inActiveDrive = this.phase === 'racing' || this.phase === 'countdown';
+    const turnCut = Math.abs(player.steerVisual);
+    const splashIntensity = inActiveDrive
+      ? THREE.MathUtils.clamp(
+          Math.max(0, speedRatio - 0.55) * 0.85 +
+            turnCut * speedRatio * 0.55 +
+            (player.isBoosting ? 0.45 : 0),
+          0,
+          1
+        )
+      : 0;
+    return {
+      time: this.simTime,
+      speedRatio: inActiveDrive ? speedRatio : 0,
+      isBoosting: inActiveDrive && player.isBoosting,
+      splashIntensity,
+    };
   }
 
   private updateCamera(
@@ -3309,6 +3549,7 @@ export class SpeedboatRaceEngine {
       }
     });
     this.sprayGeo.dispose();
+    this.sprayTex.dispose();
     this.sprayMat.dispose();
     this.wakeGeo.dispose();
     this.wakeMats.forEach((m) => m.dispose());

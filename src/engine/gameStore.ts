@@ -12,7 +12,7 @@ export type AiDifficulty = 'easy' | 'normal' | 'hard' | 'expert';
 export type TimeOfDay = 'morning' | 'afternoon' | 'sunset' | 'night';
 export type WeatherType = 'sunny' | 'cloudy' | 'rain';
 export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
-export type ControlScheme = 'buttons' | 'joystick' | 'gyro';
+export type ControlScheme = 'buttons' | 'wheel' | 'joystick' | 'gyro';
 export type SpeedUnit = 'kmh' | 'knots';
 
 export interface BoatUpgradeLevels {
@@ -24,6 +24,25 @@ export interface BoatUpgradeLevels {
 }
 
 export type HullColorPattern = 'solid' | 'two_tone' | 'tri_tone';
+
+export type BoatLiveryPattern =
+  | 'default'
+  | 'solid'
+  | 'two_tone'
+  | 'tri_tone'
+  | 'racing_stripe'
+  | 'flame'
+  | 'checkered'
+  | 'carbon_sport';
+
+export interface BoatCustomLivery {
+  pattern: BoatLiveryPattern;
+  primaryColor: string; // '' = default boat color
+  secondaryColor: string; // '' = default secondary color
+  accentColor: string; // '' = default accent color
+  customText: string; // '' = boat default name
+  raceNumber: string; // '' = hidden, or up to 3 chars e.g. '40', '07'
+}
 
 export interface BoatClassSpec {
   id: string;
@@ -145,6 +164,7 @@ export interface SaveProfile {
   unlockedBoatIds: string[];
   selectedBoatId: string;
   boatColors: Record<string, string>;
+  boatLiveries: Record<string, BoatCustomLivery>;
   boatUpgrades: Record<string, BoatUpgradeLevels>;
   completedCareerIds: string[];
   unlockedTrackIds: number[];
@@ -504,6 +524,76 @@ export const PAINT_SWATCHES: { name: string; primary: string; dark: string; acce
   { name: 'Hitam Carbon', primary: '#111827', dark: '#020617', accent: '#38bdf8' },
 ];
 
+export const LIVERY_PATTERN_OPTIONS: {
+  id: BoatLiveryPattern;
+  label: string;
+  desc: string;
+}[] = [
+  { id: 'default', label: 'Bawaan', desc: 'Corak asli pabrikan speedboat' },
+  { id: 'solid', label: 'Polos', desc: 'Cat gelcoat kilap 1 warna penuh' },
+  { id: 'two_tone', label: 'Ombak', desc: 'Kombinasi 2 warna lengkung balap' },
+  { id: 'tri_tone', label: 'Tri-Tone', desc: 'Tiga lapisan warna agresif' },
+  { id: 'racing_stripe', label: 'Garis Balap', desc: 'Garis diagonal ganda & kap balap' },
+  { id: 'flame', label: 'Petir', desc: 'Kilatan tajam melesat dari haluan' },
+  { id: 'checkered', label: 'Catur GP', desc: 'Bendera finis di sisi buritan' },
+  { id: 'carbon_sport', label: 'Karbon', desc: 'Serat karbon gelap dengan lis tajam' },
+];
+
+export const LIVERY_COLOR_PALETTE: { name: string; hex: string }[] = [
+  { name: 'Biru Muda', hex: '#38bdf8' },
+  { name: 'Biru Tua', hex: '#1d4ed8' },
+  { name: 'Putih Mutiara', hex: '#f8fafc' },
+  { name: 'Merah Balap', hex: '#dc2626' },
+  { name: 'Orange Corse', hex: '#f97316' },
+  { name: 'Kuning Emas', hex: '#eab308' },
+  { name: 'Hijau Neon', hex: '#22c55e' },
+  { name: 'Toska Laut', hex: '#14b8a6' },
+  { name: 'Ungu Kuromi', hex: '#7e22ce' },
+  { name: 'Pink Sport', hex: '#ec4899' },
+  { name: 'Abu Titanium', hex: '#475569' },
+  { name: 'Hitam Carbon', hex: '#111827' },
+];
+
+export const DEFAULT_CUSTOM_LIVERY: BoatCustomLivery = {
+  pattern: 'default',
+  primaryColor: '',
+  secondaryColor: '',
+  accentColor: '',
+  customText: '',
+  raceNumber: '',
+};
+
+export function getBoatLivery(profile: SaveProfile, boatId: string): BoatCustomLivery {
+  const saved = profile.boatLiveries?.[boatId];
+  if (saved) {
+    return {
+      ...DEFAULT_CUSTOM_LIVERY,
+      ...saved,
+    };
+  }
+  const legacyColor = profile.boatColors?.[boatId] ?? '';
+  if (legacyColor) {
+    return {
+      ...DEFAULT_CUSTOM_LIVERY,
+      pattern: 'solid',
+      primaryColor: legacyColor,
+    };
+  }
+  return { ...DEFAULT_CUSTOM_LIVERY };
+}
+
+export function hasCustomLiveryChanges(livery?: BoatCustomLivery | null): boolean {
+  if (!livery) return false;
+  return (
+    livery.pattern !== 'default' ||
+    livery.primaryColor.trim().length > 0 ||
+    livery.secondaryColor.trim().length > 0 ||
+    livery.accentColor.trim().length > 0 ||
+    livery.customText.trim().length > 0 ||
+    livery.raceNumber.trim().length > 0
+  );
+}
+
 export const CAREER_EVENTS: CareerEventSpec[] = [
   {
     id: 'career_1_sunrise',
@@ -520,7 +610,7 @@ export const CAREER_EVENTS: CareerEventSpec[] = [
   },
   {
     id: 'career_2_dam_sprint',
-    title: 'Sprint Bendungan Logung',
+    title: 'Sprint BENDUNG LOGUNG',
     subtitle: '3 Putaran · Siang Cerah · Normal',
     mode: 'career',
     laps: 3,
@@ -574,9 +664,9 @@ export const CAREER_EVENTS: CareerEventSpec[] = [
 
 const TRACK_ZONES = [
   'Teluk Kandangmas',
-  'Bendungan Utama Logung',
+  'BENDUNG LOGUNG Utama',
   'Lembah Gunung Muria',
-  'Pulau Tengah Waduk',
+  'Perairan Tengah BENDUNG LOGUNG',
   'Dermaga Wisata Timur',
   'Tanjung Angin Utara',
   'Selat Ombak Kudus',
@@ -750,6 +840,7 @@ export function getDefaultProfile(): SaveProfile {
     unlockedBoatIds: BOAT_CATALOG.map((b) => b.id),
     selectedBoatId: BOAT_CATALOG[0].id,
     boatColors: {},
+    boatLiveries: {},
     boatUpgrades: {},
     completedCareerIds: [],
     unlockedTrackIds: [1],
@@ -818,6 +909,7 @@ export function loadProfile(): SaveProfile {
       selectedBoatId: validSelected,
       unlockedBoatIds: Array.from(new Set([...allBoatIds, ...(parsed.unlockedBoatIds ?? [])])),
       boatColors: parsed.boatColors ?? {},
+      boatLiveries: parsed.boatLiveries ?? {},
       boatUpgrades: parsed.boatUpgrades ?? {},
       completedCareerIds: Array.isArray(parsed.completedCareerIds) ? parsed.completedCareerIds : [],
       unlockedTrackIds,

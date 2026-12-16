@@ -19,8 +19,10 @@ import {
 } from './engine/raceEngine';
 import {
   BOAT_CATALOG,
+  BoatCustomLivery,
   BoatUpgradeLevels,
   GameSettings,
+  getBoatLivery,
   getBoatSpecById,
   getBoatUpgrades,
   getTodayDateString,
@@ -98,7 +100,9 @@ export default function App() {
   const selectedBoat = getBoatSpecById(profile.selectedBoatId);
   const selectedUpgrades = getBoatUpgrades(profile, selectedBoat.id);
   const selectedCustomColor = profile.boatColors[selectedBoat.id];
-  const activeBoatColor = selectedCustomColor || selectedBoat.defaultColor;
+  const selectedCustomLivery = getBoatLivery(profile, selectedBoat.id);
+  const activeBoatColor =
+    selectedCustomLivery.primaryColor || selectedCustomColor || selectedBoat.defaultColor;
 
   const mpPlayerIdRef = useRef<string | null>(null);
   mpPlayerIdRef.current = mpPlayerId;
@@ -433,11 +437,35 @@ export default function App() {
   }, []);
 
   const handleSetBoatColor = useCallback((boatId: string, colorHex: string) => {
+    setProfile((prev) => {
+      const currentLivery = getBoatLivery(prev, boatId);
+      return {
+        ...prev,
+        boatColors: {
+          ...prev.boatColors,
+          [boatId]: colorHex,
+        },
+        boatLiveries: {
+          ...prev.boatLiveries,
+          [boatId]: {
+            ...currentLivery,
+            primaryColor: colorHex,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const handleSetBoatLivery = useCallback((boatId: string, nextLivery: BoatCustomLivery) => {
     setProfile((prev) => ({
       ...prev,
       boatColors: {
         ...prev.boatColors,
-        [boatId]: colorHex,
+        [boatId]: nextLivery.primaryColor,
+      },
+      boatLiveries: {
+        ...prev.boatLiveries,
+        [boatId]: nextLivery,
       },
     }));
   }, []);
@@ -586,6 +614,7 @@ export default function App() {
           boatSpec={selectedBoat}
           boatUpgrades={selectedUpgrades}
           boatCustomColor={selectedCustomColor}
+          boatCustomLivery={selectedCustomLivery}
           onCameraModeChange={setCameraMode}
           onMutedChange={setMuted}
           onHudUpdate={setRaceHud}
@@ -692,6 +721,7 @@ export default function App() {
             onSelectBoat={handleSelectBoat}
             onBuyBoat={handleBuyBoat}
             onSetBoatColor={handleSetBoatColor}
+            onSetBoatLivery={handleSetBoatLivery}
             onUpgradeBoat={handleUpgradeBoat}
             onSelectTrack={handleSelectTrack}
             onUnlockTrack={handleUnlockTrack}
@@ -746,6 +776,7 @@ export default function App() {
             onSelectBoat={handleSelectBoat}
             onBuyBoat={handleBuyBoat}
             onSetBoatColor={handleSetBoatColor}
+            onSetBoatLivery={handleSetBoatLivery}
             onUpgradeBoat={handleUpgradeBoat}
             onSelectTrack={handleSelectTrack}
             onUnlockTrack={handleUnlockTrack}

@@ -966,11 +966,15 @@ async function startServer(): Promise<void> {
 
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
-    const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: hmrDisabled ? false : { server: httpServer, path: '/@vite-hmr' },
+        allowedHosts: true,
+        hmr: false,
+        ws: {
+          server: httpServer,
+          path: '/@vite-hmr',
+        },
       },
       appType: 'spa',
     });

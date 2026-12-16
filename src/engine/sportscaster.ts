@@ -212,9 +212,9 @@ export class IndonesianSportscaster {
         rate = 1.16;
         pitch = 1.12;
         text = pickRandom([
-          `Selamat datang pemirsa di Waduk Logung Kudus! ${boat} bersiap di garis start!`,
-          `Siaran langsung balap speedboat Waduk Logung! ${boat} siap melesat dari garis start!`,
-          `Pemirsa, mesin sudah meraung! ${boat} siap bertarung di sirkuit Waduk Logung!`,
+          `Selamat datang pemirsa di BENDUNG LOGUNG Kudus! ${boat} bersiap di garis start!`,
+          `Siaran langsung balap speedboat BENDUNG LOGUNG! ${boat} siap melesat dari garis start!`,
+          `Pemirsa, mesin sudah meraung! ${boat} siap bertarung di sirkuit BENDUNG LOGUNG!`,
         ]);
         break;
 
@@ -227,7 +227,7 @@ export class IndonesianSportscaster {
         text = pickRandom([
           `GAS POLL! Balapan resmi dimulai, ${boat} langsung melesat membelah ombak!`,
           `START SEMPURNA! ${boat} langsung tancap gas meninggalkan garis start!`,
-          `MULAI! Aksi panas di Waduk Logung, ${boat} meluncur cepat di lintasan air!`,
+          `MULAI! Aksi panas di BENDUNG LOGUNG, ${boat} meluncur cepat di lintasan air!`,
         ]);
         break;
 
@@ -237,7 +237,7 @@ export class IndonesianSportscaster {
         cooldownMs = 2000;
         rate = 1.1;
         pitch = 1.06;
-        text = `Selamat menikmati jelajah bebas perairan Waduk Logung Kudus bersama ${boat}!`;
+        text = `Selamat menikmati jelajah bebas perairan BENDUNG LOGUNG Kudus bersama ${boat}!`;
         break;
 
       case 'overtake_lead':
@@ -248,7 +248,7 @@ export class IndonesianSportscaster {
         pitch = 1.16;
         text = pickRandom([
           `LUAR BIASA! ${boat} menyalip dan mengambil alih posisi pertama!`,
-          `MANUVER BRILIAN! ${boat} kini memimpin jalannya balapan di Waduk Logung!`,
+          `MANUVER BRILIAN! ${boat} kini memimpin jalannya balapan di BENDUNG LOGUNG!`,
           `HEBAT SEKALI! ${boat} sukses melesat ke posisi terdepan!`,
         ]);
         break;
@@ -319,7 +319,7 @@ export class IndonesianSportscaster {
         pitch = 1.17;
         text = pickRandom([
           `PUTARAN TERAKHIR PEMIRSA! Detik-detik penentuan juara, ayo ${boat} gas pol sampai finis!`,
-          `FINAL LAP! Ini dia putaran penentuan di Waduk Logung, ${boat} harus tampil habis-habisan!`,
+          `FINAL LAP! Ini dia putaran penentuan di BENDUNG LOGUNG, ${boat} harus tampil habis-habisan!`,
         ]);
         break;
 
@@ -360,7 +360,7 @@ export class IndonesianSportscaster {
         rate = 1.16;
         pitch = 1.18;
         text = pickRandom([
-          `FINISH! JUARA PERTAMA! ${boat} keluar sebagai kampiun di Waduk Logung Kudus! Luar biasa!`,
+          `FINISH! JUARA PERTAMA! ${boat} keluar sebagai kampiun di BENDUNG LOGUNG Kudus! Luar biasa!`,
           `GARIS FINIS! Kemenangan mutlak untuk ${boat}! Penonton di tribun bersorak meriah!`,
         ]);
         break;
@@ -389,7 +389,7 @@ export class IndonesianSportscaster {
         cooldownMs = 800;
         rate = 1.15;
         pitch = 1.12;
-        text = `Halo pemirsa! Siaran langsung balap speedboat Waduk Logung Kudus bersama ${boat} siap dimulai!`;
+        text = `Halo pemirsa! Siaran langsung balap speedboat BENDUNG LOGUNG Kudus bersama ${boat} siap dimulai!`;
         break;
     }
 

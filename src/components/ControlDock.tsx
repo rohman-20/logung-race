@@ -138,7 +138,7 @@ export function ControlDock({
               type="button"
               onClick={onSwitchToGame}
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Mainkan Game Balap Speedboat 3D Waduk Logung"
+              title="Mainkan Game Balap Speedboat 3D BENDUNG LOGUNG"
             >
               <Flag className="h-3.5 w-3.5" />
               <span>Balap 3D</span>

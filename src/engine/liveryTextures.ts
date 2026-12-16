@@ -702,8 +702,17 @@ export interface RivalLiverySpec {
   hullTextColor?: string;
   hullTextStroke?: string;
   colorPattern?: 'solid' | 'two_tone' | 'tri_tone';
+  liveryPattern?:
+    | 'solid'
+    | 'two_tone'
+    | 'tri_tone'
+    | 'racing_stripe'
+    | 'flame'
+    | 'checkered'
+    | 'carbon_sport';
   customLivery?: 'dolphins_photo';
   numberLabel: string;
+  showRaceNumber?: boolean;
 }
 
 /**
@@ -1193,7 +1202,7 @@ export function createRivalTextureBundle(
   hullCanvas.height = h;
   const ctx = hullCanvas.getContext('2d')!;
 
-  const pattern = spec.colorPattern ?? 'solid';
+  const pattern = spec.liveryPattern ?? spec.colorPattern ?? 'solid';
   const primary = spec.primaryColor;
   const secondary = spec.secondaryColor ?? spec.darkColor;
   const tertiary = spec.tertiaryColor ?? '#111827';
@@ -1315,6 +1324,169 @@ export function createRivalTextureBundle(
       ctx.strokeStyle = tertiary;
       ctx.lineWidth = 8;
       ctx.stroke();
+    } else if (pattern === 'racing_stripe') {
+      // Twin aggressive diagonal racing slashes sweeping from stern toward bow
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.0), bandH * 0.72);
+      ctx.lineTo(xPos(0.16), bandH * 0.08);
+      ctx.lineTo(xPos(0.28), bandH * 0.08);
+      ctx.lineTo(xPos(0.11), bandH * 1.0);
+      ctx.lineTo(xPos(0.0), bandH * 1.0);
+      ctx.closePath();
+      ctx.fillStyle = secondary;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.22), bandH * 1.0);
+      ctx.lineTo(xPos(0.36), bandH * 0.08);
+      ctx.lineTo(xPos(0.415), bandH * 0.08);
+      ctx.lineTo(xPos(0.28), bandH * 1.0);
+      ctx.closePath();
+      ctx.fillStyle = spec.accentColor;
+      ctx.fill();
+
+      // Forward bow speed spear + twin horizontal lower racing stripes
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.68), bandH * 0.82);
+      ctx.lineTo(xPos(1.0), bandH * 0.64);
+      ctx.lineTo(xPos(1.0), bandH * 1.0);
+      ctx.lineTo(xPos(0.58), bandH * 1.0);
+      ctx.closePath();
+      ctx.fillStyle = secondary;
+      ctx.fill();
+
+      ctx.fillStyle = spec.accentColor;
+      ctx.fillRect(0, bandH * 0.85, w, bandH * 0.055);
+    } else if (pattern === 'flame') {
+      // Aerodynamic racing lightning / flame streaks surging backward from bow
+      ctx.beginPath();
+      ctx.moveTo(xPos(1.0), bandH * 0.18);
+      ctx.lineTo(xPos(0.66), bandH * 0.28);
+      ctx.lineTo(xPos(0.76), bandH * 0.42);
+      ctx.lineTo(xPos(0.38), bandH * 0.52);
+      ctx.lineTo(xPos(0.52), bandH * 0.68);
+      ctx.lineTo(xPos(0.08), bandH * 0.80);
+      ctx.lineTo(xPos(0.22), bandH * 0.96);
+      ctx.lineTo(xPos(0.0), bandH * 1.0);
+      ctx.lineTo(xPos(1.0), bandH * 1.0);
+      ctx.closePath();
+      ctx.fillStyle = secondary;
+      ctx.fill();
+
+      // Bright glowing accent lightning rim edge
+      ctx.beginPath();
+      ctx.moveTo(xPos(1.0), bandH * 0.18);
+      ctx.lineTo(xPos(0.66), bandH * 0.28);
+      ctx.lineTo(xPos(0.76), bandH * 0.42);
+      ctx.lineTo(xPos(0.38), bandH * 0.52);
+      ctx.lineTo(xPos(0.52), bandH * 0.68);
+      ctx.lineTo(xPos(0.08), bandH * 0.80);
+      ctx.strokeStyle = spec.accentColor;
+      ctx.lineWidth = 11;
+      ctx.lineJoin = 'miter';
+      ctx.stroke();
+
+      // Secondary upper spear accent near bow
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.98), bandH * 0.08);
+      ctx.lineTo(xPos(0.76), bandH * 0.15);
+      ctx.lineTo(xPos(0.82), bandH * 0.21);
+      ctx.lineTo(xPos(0.60), bandH * 0.26);
+      ctx.strokeStyle = spec.accentColor;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    } else if (pattern === 'checkered') {
+      // Sweeping lower racing belt in secondaryColor
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.0), bandH * 0.52);
+      ctx.bezierCurveTo(
+        xPos(0.35),
+        bandH * 0.60,
+        xPos(0.68),
+        bandH * 0.72,
+        xPos(1.0),
+        bandH * 0.64
+      );
+      ctx.lineTo(xPos(1.0), bandH);
+      ctx.lineTo(xPos(0.0), bandH);
+      ctx.closePath();
+      ctx.fillStyle = secondary;
+      ctx.fill();
+
+      // Motorsport checkered flag grid along rear stern flank
+      const cell = 38;
+      const cols = 9;
+      const rows = Math.ceil(bandH / cell);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if ((r + c) % 2 !== 0) continue;
+          const sternFrac = (c * cell) / w;
+          const alpha = Math.max(0.18, 1 - c / cols);
+          ctx.fillStyle = c % 4 === 0 && r === 0 ? spec.accentColor : secondary;
+          ctx.globalAlpha = alpha * 0.92;
+          const rx = isStarboard ? sternFrac * w : w - (sternFrac * w + cell);
+          ctx.fillRect(rx, r * cell, cell, cell);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Crisp accent trim ribbon above lower belt
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.0), bandH * 0.52);
+      ctx.bezierCurveTo(
+        xPos(0.35),
+        bandH * 0.60,
+        xPos(0.68),
+        bandH * 0.72,
+        xPos(1.0),
+        bandH * 0.64
+      );
+      ctx.strokeStyle = spec.accentColor;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    } else if (pattern === 'carbon_sport') {
+      // Dark carbon-fiber lower hull armor wedge
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.0), bandH * 0.36);
+      ctx.lineTo(xPos(0.45), bandH * 0.58);
+      ctx.lineTo(xPos(1.0), bandH * 0.76);
+      ctx.lineTo(xPos(1.0), bandH);
+      ctx.lineTo(xPos(0.0), bandH);
+      ctx.closePath();
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.clip();
+
+      // Diagonal carbon weave lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 4;
+      for (let sx = -bandH; sx < w + bandH; sx += 18) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx + bandH, bandH);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      for (let sx = -bandH; sx < w + bandH; sx += 18) {
+        ctx.beginPath();
+        ctx.moveTo(sx + bandH, 0);
+        ctx.lineTo(sx, bandH);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Secondary slash + razor-sharp neon accent border
+      ctx.beginPath();
+      ctx.moveTo(xPos(0.0), bandH * 0.36);
+      ctx.lineTo(xPos(0.45), bandH * 0.58);
+      ctx.lineTo(xPos(1.0), bandH * 0.76);
+      ctx.strokeStyle = secondary;
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      ctx.strokeStyle = spec.accentColor;
+      ctx.lineWidth = 6;
+      ctx.stroke();
     }
 
     // Subtle specular sheen along upper hull shoulder
@@ -1363,6 +1535,36 @@ export function createRivalTextureBundle(
       ctx.restore();
     }
 
+    // 3. Optional Race Number Badge near stern flank (un-mirrored for both sides)
+    const raceNum = spec.showRaceNumber ? spec.numberLabel.trim() : '';
+    if (raceNum.length > 0) {
+      ctx.save();
+      const numX = xPos(0.14);
+      const numY = bandH * 0.48;
+      ctx.translate(numX, numY);
+      ctx.scale(-1, 1);
+
+      // Slanted motorsport number plate backdrop
+      ctx.beginPath();
+      ctx.moveTo(-78, -56);
+      ctx.lineTo(94, -56);
+      ctx.lineTo(78, 56);
+      ctx.lineTo(-94, 56);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(6, 12, 24, 0.82)';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = spec.accentColor;
+      ctx.stroke();
+
+      ctx.font = 'italic 900 76px "Plus Jakarta Sans", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(raceNum.toUpperCase(), 0, 3, 150);
+      ctx.restore();
+    }
+
     ctx.restore();
   };
 
@@ -1374,7 +1576,12 @@ export function createRivalTextureBundle(
   bodonCanvas.width = 512;
   bodonCanvas.height = 256;
   const bCtx = bodonCanvas.getContext('2d')!;
-  const bodonBase = pattern === 'solid' ? primary : secondary;
+  const bodonBase =
+    pattern === 'solid'
+      ? primary
+      : pattern === 'carbon_sport'
+      ? '#0f172a'
+      : secondary;
   const bGrad = bCtx.createLinearGradient(0, 0, 0, 256);
   bGrad.addColorStop(0, bodonBase);
   bGrad.addColorStop(0.55, bodonBase);
@@ -1382,11 +1589,11 @@ export function createRivalTextureBundle(
   bCtx.fillStyle = bGrad;
   bCtx.fillRect(0, 0, 512, 256);
   // Crisp highlight racing line on bodon crest
-  bCtx.fillStyle = primary;
-  bCtx.fillRect(0, 108, 512, 24);
-  if (pattern === 'tri_tone') {
-    bCtx.fillStyle = tertiary;
-    bCtx.fillRect(0, 134, 512, 16);
+  bCtx.fillStyle = pattern === 'carbon_sport' || pattern === 'flame' ? spec.accentColor : primary;
+  bCtx.fillRect(0, 108, 512, 22);
+  if (pattern === 'tri_tone' || pattern === 'racing_stripe') {
+    bCtx.fillStyle = pattern === 'tri_tone' ? tertiary : spec.accentColor;
+    bCtx.fillRect(0, 134, 512, 14);
   }
 
   // Matching painted foredeck with symmetrical racing stripes & teak bow non-slip step pad
@@ -1400,7 +1607,7 @@ export function createRivalTextureBundle(
   dCtx.fillStyle = dGrad;
   dCtx.fillRect(0, 0, 512, 512);
 
-  if (pattern === 'two_tone' || pattern === 'tri_tone') {
+  if (pattern === 'two_tone' || pattern === 'tri_tone' || pattern === 'checkered') {
     dCtx.fillStyle = secondary;
     dCtx.beginPath();
     dCtx.moveTo(118, 512);
@@ -1417,6 +1624,42 @@ export function createRivalTextureBundle(
     dCtx.lineTo(320, 185);
     dCtx.closePath();
     dCtx.fill();
+  } else if (pattern === 'racing_stripe') {
+    // Classic twin center racing stripes bordered by accent pinstripes
+    dCtx.fillStyle = secondary;
+    dCtx.fillRect(190, 182, 54, 330);
+    dCtx.fillRect(268, 182, 54, 330);
+    dCtx.fillStyle = spec.accentColor;
+    dCtx.fillRect(180, 182, 8, 330);
+    dCtx.fillRect(324, 182, 8, 330);
+  } else if (pattern === 'flame') {
+    // Bold V-shaped lightning spear pointing to the bow
+    dCtx.fillStyle = secondary;
+    dCtx.beginPath();
+    dCtx.moveTo(256, 178);
+    dCtx.lineTo(368, 512);
+    dCtx.lineTo(298, 512);
+    dCtx.lineTo(256, 332);
+    dCtx.lineTo(214, 512);
+    dCtx.lineTo(144, 512);
+    dCtx.closePath();
+    dCtx.fill();
+    dCtx.strokeStyle = spec.accentColor;
+    dCtx.lineWidth = 6;
+    dCtx.stroke();
+  } else if (pattern === 'carbon_sport') {
+    // Center matte carbon hood panel with bright accent side trims
+    dCtx.fillStyle = '#0f172a';
+    dCtx.beginPath();
+    dCtx.moveTo(212, 180);
+    dCtx.lineTo(300, 180);
+    dCtx.lineTo(362, 512);
+    dCtx.lineTo(150, 512);
+    dCtx.closePath();
+    dCtx.fill();
+    dCtx.strokeStyle = spec.accentColor;
+    dCtx.lineWidth = 7;
+    dCtx.stroke();
   }
   if (pattern === 'tri_tone') {
     dCtx.fillStyle = tertiary;

@@ -16,11 +16,13 @@ import {
 } from 'lucide-react';
 import {
   cloneDefaultHudLayout,
+  ControlScheme,
   DEFAULT_HUD_LAYOUT,
   GameSettings,
   HudElementKey,
   HudElementStyle,
 } from '../engine/gameStore';
+import { SteeringWheelGraphic } from './SteeringWheelControl';
 
 interface HudTouchLayoutEditorProps {
   settings: GameSettings;
@@ -240,6 +242,30 @@ export function HudTouchLayoutEditor({
                     }`}
                   >
                     {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    ['buttons', 'Tombol'],
+                    ['wheel', 'Stir Bulat'],
+                    ['joystick', 'Joystick'],
+                    ['gyro', 'Gyro'],
+                  ] as [ControlScheme, string][]
+                ).map(([m, lbl]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setDraft((d) => ({ ...d, controlScheme: m }))}
+                    className={`rounded-lg border px-1.5 py-1 text-[9px] font-extrabold whitespace-nowrap cursor-pointer ${
+                      draft.controlScheme === m
+                        ? 'border-cyan-400 bg-[#1459d1] text-white'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {lbl}
                   </button>
                 ))}
               </div>
@@ -467,7 +493,11 @@ export function HudTouchLayoutEditor({
             >
               {badge('steer', 'Stir', steerEl.visible)}
               <div className="pointer-events-none flex items-center gap-2">
-                {draft.controlScheme === 'joystick' ? (
+                {draft.controlScheme === 'wheel' ? (
+                  <div className="flex h-32 w-32 items-center justify-center rounded-full bg-slate-950/60 p-1.5 sm:h-36 sm:w-36">
+                    <SteeringWheelGraphic className="h-full w-full" />
+                  </div>
+                ) : draft.controlScheme === 'joystick' ? (
                   <div className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-cyan-400/80 bg-slate-950/85">
                     <div className="h-12 w-12 rounded-full border-2 border-white bg-[#1459d1]" />
                   </div>
@@ -535,9 +565,17 @@ export function HudTouchLayoutEditor({
             >
               {badge('steer', 'Stir', steerEl.visible)}
               <div className="pointer-events-none flex items-center gap-2">
-                {draft.controlScheme === 'joystick' ? (
+                {draft.controlScheme === 'wheel' ? (
+                  <div className="flex h-32 w-32 items-center justify-center rounded-full bg-slate-950/60 p-1.5 sm:h-36 sm:w-36">
+                    <SteeringWheelGraphic className="h-full w-full" />
+                  </div>
+                ) : draft.controlScheme === 'joystick' ? (
                   <div className="flex h-28 w-28 items-center justify-center rounded-full border-2 border-cyan-400/80 bg-slate-950/85">
                     <div className="h-12 w-12 rounded-full border-2 border-white bg-[#1459d1]" />
+                  </div>
+                ) : draft.controlScheme === 'gyro' ? (
+                  <div className="rounded-xl border border-cyan-400/70 bg-slate-950/90 px-3 py-2 text-[11px] font-bold text-cyan-300">
+                    GYROSCOPE AKTIF
                   </div>
                 ) : (
                   <>

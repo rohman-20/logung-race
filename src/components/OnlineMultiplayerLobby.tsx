@@ -224,7 +224,7 @@ export function OnlineMultiplayerLobby({
               </span>
             </div>
             <div className="text-[10px] font-semibold text-slate-400">
-              Balapan speedboat real-time bareng teman di Waduk Logung
+              Balapan speedboat real-time bareng teman di BENDUNG LOGUNG
             </div>
           </div>
         </div>

@@ -36,6 +36,7 @@ import { RaceCameraMode, RaceHudSnapshot } from '../engine/raceEngine';
 import { VoiceChatSnapshot } from '../engine/voiceChatManager';
 import {
   cloneDefaultHudLayout,
+  ControlScheme,
   DEFAULT_HUD_LAYOUT,
   GameSettings,
   HudElementKey,
@@ -44,6 +45,7 @@ import {
 } from '../engine/gameStore';
 import { MinimapTrackInfo, TouchControlState } from './RacingGameViewport';
 import { toggleLandscapeFullscreen } from './LandscapeGuard';
+import { VirtualSteeringWheel } from './SteeringWheelControl';
 
 interface RacingHUDProps {
   hud: RaceHudSnapshot | null;
@@ -471,7 +473,7 @@ export function RacingHUD({
                 {hud.mode === 'free_roam' ? (
                   <div>
                     <div className="text-[8px] font-bold tracking-wider text-emerald-400 uppercase leading-none">
-                      FREE ROAM · WADUK LOGUNG
+                      FREE ROAM · BENDUNG LOGUNG
                     </div>
                     <div className="mt-0.5 text-[10px] font-extrabold text-white">
                       {hud.gpsTargetName ? (
@@ -569,7 +571,7 @@ export function RacingHUD({
                   onClick={() => {
                     if (!isEditingHud) onOpenPauseMap();
                   }}
-                  title="Klik untuk buka Peta Lengkap Waduk Logung"
+                  title="Klik untuk buka Peta Lengkap BENDUNG LOGUNG"
                   className={`block rounded-lg border border-cyan-500/40 bg-[#040d21]/85 p-1.5 text-left shadow-lg hover:border-cyan-400 cursor-pointer ${
                     isEditingHud ? 'pointer-events-none' : ''
                   }`}
@@ -1201,6 +1203,30 @@ export function RacingHUD({
                     ))}
                   </div>
 
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        ['buttons', 'Tombol'],
+                        ['wheel', 'Stir Bulat'],
+                        ['joystick', 'Joystick'],
+                        ['gyro', 'Gyro'],
+                      ] as [ControlScheme, string][]
+                    ).map(([m, lbl]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEditDraft((d) => ({ ...d, controlScheme: m }))}
+                        className={`rounded-lg border px-1.5 py-1 text-[9px] font-extrabold whitespace-nowrap cursor-pointer ${
+                          editDraft.controlScheme === m
+                            ? 'border-cyan-400 bg-[#1459d1] text-white'
+                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <div className="flex justify-between font-bold text-slate-300">
@@ -1397,7 +1423,7 @@ export function RacingHUD({
                         ? 'TANTANGAN BERHASIL!'
                         : 'WAKTU HABIS!'
                       : hud.rank === 1
-                      ? 'JUARA 1 WADUK LOGUNG!'
+                      ? 'JUARA 1 BENDUNG LOGUNG!'
                       : `FINISH POSISI #${hud.rank}`}
                   </h2>
                 </div>
@@ -1518,7 +1544,15 @@ export function RacingHUD({
             >
               {editBadge('steer', 'Stir', steerLayout.visible)}
               <div className={`flex items-center gap-2 ${isEditingHud ? 'pointer-events-none' : ''}`}>
-              {activeSettings.controlScheme === 'joystick' ? (
+              {activeSettings.controlScheme === 'wheel' ? (
+                <VirtualSteeringWheel
+                  opacity={1}
+                  isRotatedLandscape={isRotatedLandscape}
+                  onSteerChange={(steer) => {
+                    if (!isEditingHud) onTouchControlsChange({ steer });
+                  }}
+                />
+              ) : activeSettings.controlScheme === 'joystick' ? (
                 <VirtualJoystick
                   opacity={1}
                   scale={steerLayout.scale}

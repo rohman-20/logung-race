@@ -1,6 +1,14 @@
-# Panduan Build APK di Android Studio — LOGUNG RACE
+# Panduan Build APK — LOGUNG RACE
 
-Proyek Android Studio native sudah disiapkan di folder **`android/`** dan tersinkronisasi dengan versi game terbaru (termasuk **Mabar Online 5 Pemain** & **Obrolan Suara / Voice Chat**).
+Proyek Android Studio native sudah disiapkan di folder **`android/`** dan tersinkronisasi dengan versi game terbaru (termasuk **Kontrol Stir Bulat**, **Mabar Online 5 Pemain**, & **Obrolan Suara / Voice Chat**).
+
+## Cara Paling Simpel: Build APK Otomatis via GitHub Actions (Tanpa Laptop / Android Studio)
+Workflow otomatis sudah tersedia di **`.github/workflows/build-android-apk.yml`**.
+1. Push / hubungkan proyek ini ke repositori **GitHub** Anda.
+2. Buka repositori Anda di GitHub (bisa langsung dari browser HP) → buka tab **Actions**.
+3. Pilih workflow **Build Android APK (LOGUNG RACE)** (otomatis jalan saat push ke `main`/`master`, atau tekan **Run workflow** secara manual).
+4. Tunggu ±2–4 menit sampai ikon centang hijau muncul → buka hasil run-nya → gulir ke bawah ke bagian **Artifacts** → ketuk **LOGUNG-RACE-Android-APK** untuk mengunduh file ZIP berisi `LOGUNG-RACE-Android.apk`.
+5. Ekstrak ZIP tersebut di HP Android Anda lalu instal file `LOGUNG-RACE-Android.apk`.
 
 ## Fitur Android yang Sudah Dikonfigurasi
 - **Package ID**: `com.dolphinstudio.logungrace`
@@ -10,9 +18,9 @@ Proyek Android Studio native sudah disiapkan di folder **`android/`** dan tersin
 - **WebView Audio**: Autoplay suara teman diaktifkan otomatis di `MainActivity.java`.
 - **Ikon Aplikasi HD**: Sudah tersedia di semua resolusi (`mdpi` – `xxxhdpi`).
 
-## Langkah Membuat File `.apk` di Android Studio
+## Cara Manual: Membuat File `.apk` di Android Studio
 1. **Download / Export** seluruh proyek ini ke komputer Anda lalu ekstrak (jika berupa `.zip`).
-2. Pastikan sudah terpasang **Android Studio** (terbaru, JDK 17+) dan **Node.js**.
+2. Pastikan sudah terpasang **Android Studio** (terbaru, JDK 21+) dan **Node.js**.
 3. Jika Anda belum pernah menjalankan `npm install` di komputer lokal, buka terminal di folder proyek lalu jalankan:
    ```bash
    npm install

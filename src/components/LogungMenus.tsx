@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Award,
+  Box,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,7 @@ import {
   Mic,
   Move,
   Navigation,
+  Palette,
   Play,
   RotateCcw,
   Settings,
@@ -41,6 +43,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
+import { OakTreeObjModal } from './OakTreeObjModal';
+import { SteeringWheelGraphic } from './SteeringWheelControl';
 import {
   formatBoatNameForDisplay,
   normalizeTextForIndonesianTts,
@@ -48,6 +52,7 @@ import {
 import {
   AiDifficulty,
   BOAT_CATALOG,
+  BoatCustomLivery,
   BoatUpgradeLevels,
   CAREER_EVENTS,
   CareerEventSpec,
@@ -59,15 +64,16 @@ import {
   formatKoin,
   GameMode,
   GameSettings,
+  getBoatLivery,
   getBoatSpecById,
   getBoatUpgrades,
   getTodayDateString,
   getTrackById,
   getUpgradeCost,
   GraphicsQuality,
+  hasCustomLiveryChanges,
   HudElementKey,
   HudElementStyle,
-  PAINT_SWATCHES,
   SaveProfile,
   TimeOfDay,
   TRACK_CATALOG,
@@ -80,6 +86,7 @@ import { RaceStartOptions } from '../engine/raceEngine';
 import { MinimapTrackInfo } from './RacingGameViewport';
 import { toggleLandscapeFullscreen } from './LandscapeGuard';
 import { HudTouchLayoutEditor } from './HudTouchLayoutEditor';
+import { BoatLiveryEditor } from './BoatLiveryEditor';
 
 export type MenuScreen =
   | 'main'
@@ -109,6 +116,7 @@ interface LogungMenusProps {
   onSelectBoat: (boatId: string) => void;
   onBuyBoat: (boatId: string) => void;
   onSetBoatColor: (boatId: string, colorHex: string) => void;
+  onSetBoatLivery?: (boatId: string, livery: BoatCustomLivery) => void;
   onUpgradeBoat: (boatId: string, stat: keyof BoatUpgradeLevels) => void;
   onSelectTrack?: (trackId: number) => void;
   onUnlockTrack?: (trackId: number) => void;
@@ -134,6 +142,7 @@ export function LogungMenus({
   onSelectBoat,
   onBuyBoat,
   onSetBoatColor,
+  onSetBoatLivery,
   onUpgradeBoat,
   onSelectTrack,
   onUnlockTrack,
@@ -142,6 +151,7 @@ export function LogungMenus({
   onTeleportToLandmark,
   onCloseOverlay,
 }: LogungMenusProps) {
+  const [boatSelectTab, setBoatSelectTab] = useState<'specs' | 'livery'>('specs');
   const [quickDifficulty, setQuickDifficulty] = useState<AiDifficulty>(
     profile.settings.aiDifficulty
   );
@@ -155,6 +165,7 @@ export function LogungMenus({
   const [selectedHudEl, setSelectedHudEl] = useState<HudElementKey>('map');
   const [draftSettings, setDraftSettings] = useState<GameSettings>(profile.settings);
   const [showFullHudEditor, setShowFullHudEditor] = useState(false);
+  const [showOakObjModal, setShowOakObjModal] = useState(false);
   const [selectedMapLandmark, setSelectedMapLandmark] = useState<MapLandmark | null>(
     track?.landmarks[0] ?? null
   );
@@ -279,6 +290,16 @@ export function LogungMenus({
 
             <button
               type="button"
+              onClick={() => setShowOakObjModal(true)}
+              title="Preview & Download Model 3D Pohon Oak (.OBJ)"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-black text-emerald-200 hover:bg-emerald-500/30 sm:px-3 sm:py-2 sm:text-xs cursor-pointer"
+            >
+              <Box className="h-3.5 w-3.5" />
+              <span>3D Pohon .OBJ</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => void toggleLandscapeFullscreen()}
               title="Layar Penuh Landscape"
               className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-[#050e22]/92 p-1.5 text-cyan-300 hover:bg-slate-800 sm:p-2 cursor-pointer"
@@ -378,7 +399,7 @@ export function LogungMenus({
                     mode: 'free_roam',
                     laps: 1,
                     difficulty: 'normal',
-                    eventTitle: 'Free Roam · Jelajah Waduk Logung',
+                    eventTitle: 'Free Roam · Jelajah BENDUNG LOGUNG',
                   })
                 }
                 className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-900/90 px-2 py-2 text-[10px] font-extrabold text-slate-100 hover:border-cyan-400/60 hover:bg-slate-800 sm:text-[11px] cursor-pointer"
@@ -494,9 +515,11 @@ export function LogungMenus({
         <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-slate-300">
           <span>FEEL THE SPEED. CONQUER THE LAKE.</span>
           <span className="hidden sm:inline">
-            WADUK LOGUNG · DESA KANDANGMAS · KUDUS, JAWA TENGAH
+            BENDUNG LOGUNG · DESA KANDANGMAS · KUDUS, JAWA TENGAH
           </span>
         </div>
+
+        {showOakObjModal && <OakTreeObjModal onClose={() => setShowOakObjModal(false)} />}
       </div>
     );
   }
@@ -548,7 +571,7 @@ export function LogungMenus({
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5 sm:px-6 sm:py-3.5">
             <div>
               <div className="text-[10px] font-extrabold tracking-[0.22em] text-cyan-400 uppercase">
-                SIRKUIT 100 LEVEL · WADUK LOGUNG
+                SIRKUIT 100 LEVEL · BENDUNG LOGUNG
               </div>
               <h2 className="text-lg font-black sm:text-xl">
                 Pilih & Buka Track ({profile.unlockedTrackIds.length}/100 Terbuka)
@@ -806,11 +829,24 @@ export function LogungMenus({
     const upgrades = getBoatUpgrades(profile, selectedBoat.id);
     const effStats = computeEffectiveStats(selectedBoat, upgrades);
     const estKmh = Math.round((19.0 + (effStats.topSpeed / 100) * 14.5) * 3.6);
+    const selectedLivery = getBoatLivery(profile, selectedBoat.id);
+    const isCustomLivery = hasCustomLiveryChanges(selectedLivery);
+    const resolvedPrimary = selectedLivery.primaryColor || selectedBoat.defaultColor;
+    const resolvedSecondary = selectedLivery.secondaryColor || selectedBoat.secondaryColor;
+    const resolvedAccent = selectedLivery.accentColor || selectedBoat.accentColor;
     const activeRaceOpts: RaceStartOptions = pendingRaceOpts ?? {
       mode: 'quick_race',
       laps: 3,
       difficulty: profile.settings.aiDifficulty,
-      eventTitle: 'Quick Race · Waduk Logung',
+      eventTitle: 'Quick Race · BENDUNG LOGUNG',
+    };
+
+    const handleLiveryChange = (nextLivery: BoatCustomLivery) => {
+      if (onSetBoatLivery) {
+        onSetBoatLivery(selectedBoat.id, nextLivery);
+      } else {
+        onSetBoatColor(selectedBoat.id, nextLivery.primaryColor);
+      }
     };
 
     const handleSlideStep = (dir: -1 | 1) => {
@@ -835,76 +871,139 @@ export function LogungMenus({
     ];
 
     return (
-      <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-4">
-        {/* TOP ROW: Back Button + Event Title (Left) & Compact Boat Specs Card (Right) */}
+      <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-4">
+        {/* TOP ROW: Back Button + Event Title + Livery Toggle (Left) & Compact Specs/Livery Card (Right) */}
         <div className="flex items-start justify-between gap-2">
           <div className="pointer-events-auto flex flex-col items-start gap-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => onChangeScreen('main')}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#050e22]/92 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#050e22]/92 px-2.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800 sm:px-3 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4 text-cyan-400" />
                 <span>Kembali</span>
               </button>
-              <div className="rounded-lg border border-cyan-500/35 bg-[#050e22]/90 px-3 py-1.5 text-white">
+              <div className="rounded-lg border border-cyan-500/35 bg-[#050e22]/90 px-2.5 py-1 text-white sm:px-3 sm:py-1.5">
                 <div className="text-[10px] font-bold text-cyan-400">
                   Pilih Speedboat ({selectedBoatIndex + 1}/{BOAT_CATALOG.length})
                 </div>
-                <div className="text-xs font-black text-white">
+                <div className="max-w-[175px] truncate text-xs font-black text-white sm:max-w-none">
                   {activeRaceOpts.eventTitle}
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setBoatSelectTab((prev) => (prev === 'livery' ? 'specs' : 'livery'))
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-colors sm:px-3 cursor-pointer ${
+                  boatSelectTab === 'livery'
+                    ? 'border-cyan-400 bg-[#1459d1] text-white shadow-lg'
+                    : 'border-cyan-500/45 bg-[#050e22]/92 text-cyan-200 hover:border-cyan-400 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span>{boatSelectTab === 'livery' ? 'Lihat Spek' : 'Edit Livery'}</span>
+              </button>
             </div>
             <div className="px-1 text-[10px] font-semibold text-slate-200 drop-shadow">
               Geser pilihan di bawah atau seret layar untuk putar 3D
             </div>
           </div>
 
-          {/* Compact Live Spec Card for Active Speedboat */}
-          <div className="pointer-events-auto w-[225px] rounded-xl border border-cyan-500/40 bg-[#050e22]/92 p-3 text-white shadow-2xl sm:w-[275px] sm:p-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="truncate text-base font-black leading-tight text-white sm:text-lg">
-                  {selectedBoat.name}
-                </h2>
-                <div className="mt-0.5 text-[10px] font-semibold text-cyan-300">
-                  {selectedBoat.engineHp} HP · {selectedBoat.weightKg} kg · {selectedBoat.colorLabel}
+          {/* Right Panel: Compact Boat Specs / Live Livery & Color Customizer */}
+          <div
+            className={`pointer-events-auto flex max-h-[calc(100vh-114px)] flex-col overflow-hidden rounded-xl border border-cyan-500/40 bg-[#050e22]/94 text-white shadow-2xl transition-[width] duration-200 ${
+              boatSelectTab === 'livery'
+                ? 'w-[268px] sm:w-[318px]'
+                : 'w-[228px] sm:w-[280px]'
+            }`}
+          >
+            {/* Card Header + Active Swatch Preview */}
+            <div className="shrink-0 border-b border-slate-800/90 px-3 pt-2.5 pb-2 sm:px-3.5 sm:pt-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-black leading-tight text-white sm:text-base">
+                    {selectedLivery.customText.trim() || selectedBoat.name}
+                  </h2>
+                  <div className="mt-0.5 truncate text-[10px] font-semibold text-cyan-300">
+                    {selectedBoat.engineHp} HP · {selectedBoat.weightKg} kg ·{' '}
+                    {isCustomLivery ? 'Custom Livery' : selectedBoat.colorLabel}
+                  </div>
+                </div>
+                <div className="flex h-5 w-11 shrink-0 overflow-hidden rounded border border-slate-600">
+                  <span className="flex-1" style={{ backgroundColor: resolvedPrimary }} />
+                  <span className="flex-1" style={{ backgroundColor: resolvedSecondary }} />
+                  <span className="w-2.5" style={{ backgroundColor: resolvedAccent }} />
                 </div>
               </div>
-              {/* Visual Color Combo Swatch */}
-              <div className="flex h-5 w-10 shrink-0 overflow-hidden rounded border border-slate-600">
-                <span className="flex-1" style={{ backgroundColor: selectedBoat.defaultColor }} />
-                {selectedBoat.colorPattern !== 'solid' && (
-                  <span className="flex-1" style={{ backgroundColor: selectedBoat.secondaryColor }} />
-                )}
-                {selectedBoat.colorPattern === 'tri_tone' && selectedBoat.tertiaryColor && (
-                  <span className="flex-1" style={{ backgroundColor: selectedBoat.tertiaryColor }} />
-                )}
+
+              {/* Segmented Tab Bar: Spek vs Edit Livery */}
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-slate-900/95 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setBoatSelectTab('specs')}
+                  className={`flex items-center justify-center gap-1 rounded-md py-1 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                    boatSelectTab === 'specs'
+                      ? 'bg-[#1459d1] text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Gauge className="h-3 w-3" />
+                  <span>Spek</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBoatSelectTab('livery')}
+                  className={`flex items-center justify-center gap-1 rounded-md py-1 text-[10px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+                    boatSelectTab === 'livery'
+                      ? 'bg-[#1459d1] text-white shadow-sm'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Palette className="h-3 w-3" />
+                  <span>Edit Livery</span>
+                </button>
               </div>
             </div>
 
-            <div className="mt-2.5 space-y-1.5">
-              {specBars.map((bar) => (
-                <div key={bar.label}>
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-semibold text-slate-300">{bar.label}</span>
-                    <span className="font-mono-tabular font-bold text-white">{bar.suffix}</span>
+            {/* Card Body: Specs OR Livery Editor */}
+            <div className="flex-1 overflow-y-auto px-3 py-2.5 sm:px-3.5 sm:py-3">
+              {boatSelectTab === 'specs' ? (
+                <>
+                  <div className="space-y-1.5">
+                    {specBars.map((bar) => (
+                      <div key={bar.label}>
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="font-semibold text-slate-300">{bar.label}</span>
+                          <span className="font-mono-tabular font-bold text-white">
+                            {bar.suffix}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div
+                            className="h-full bg-cyan-400 transition-[width] duration-200"
+                            style={{ width: `${Math.min(100, bar.value)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full bg-cyan-400 transition-[width] duration-200"
-                      style={{ width: `${Math.min(100, bar.value)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
 
-            <p className="mt-2 hidden text-[10px] leading-snug text-slate-400 sm:block">
-              {selectedBoat.description}
-            </p>
+                  <p className="mt-2 hidden text-[10px] leading-snug text-slate-400 sm:block">
+                    {selectedBoat.description}
+                  </p>
+                </>
+              ) : (
+                <BoatLiveryEditor
+                  boat={selectedBoat}
+                  livery={selectedLivery}
+                  onChange={handleLiveryChange}
+                  compact
+                />
+              )}
+            </div>
           </div>
         </div>
 
@@ -920,13 +1019,27 @@ export function LogungMenus({
             <ChevronLeft className="h-5 w-5" />
           </button>
 
-          {/* Horizontal Sliding Strip of All 9 Speedboats */}
+          {/* Horizontal Sliding Strip of All Speedboats */}
           <div
             ref={boatSliderRef}
             className="flex flex-1 items-stretch gap-2 overflow-x-auto scroll-smooth snap-x snap-mandatory py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {BOAT_CATALOG.map((boat) => {
               const active = boat.id === selectedBoat.id;
+              const boatLivery = getBoatLivery(profile, boat.id);
+              const boatCustom = hasCustomLiveryChanges(boatLivery);
+              const cPrimary = boatLivery.primaryColor || boat.defaultColor;
+              const cSecondary = boatLivery.secondaryColor || boat.secondaryColor;
+              const cAccent = boatLivery.accentColor || boat.tertiaryColor || boat.accentColor;
+              const showSecond =
+                boatLivery.pattern !== 'solid' &&
+                (boatCustom || boat.colorPattern !== 'solid');
+              const showThird =
+                boatLivery.pattern === 'tri_tone' ||
+                boatLivery.pattern === 'racing_stripe' ||
+                boatLivery.pattern === 'flame' ||
+                (!boatCustom && boat.colorPattern === 'tri_tone' && Boolean(boat.tertiaryColor));
+
               return (
                 <button
                   key={boat.id}
@@ -939,14 +1052,14 @@ export function LogungMenus({
                       : 'border-slate-800 bg-slate-900/85 text-slate-300 hover:border-slate-600 hover:bg-slate-800/90'
                   }`}
                 >
-                  {/* Multi-color Hull Swatch Bar */}
+                  {/* Multi-color Hull Swatch Bar (reflects custom livery) */}
                   <div className="flex h-2 w-full overflow-hidden rounded-xs border border-slate-700/80">
-                    <span className="flex-1" style={{ backgroundColor: boat.defaultColor }} />
-                    {boat.colorPattern !== 'solid' && (
-                      <span className="flex-1" style={{ backgroundColor: boat.secondaryColor }} />
+                    <span className="flex-1" style={{ backgroundColor: cPrimary }} />
+                    {showSecond && (
+                      <span className="flex-1" style={{ backgroundColor: cSecondary }} />
                     )}
-                    {boat.colorPattern === 'tri_tone' && boat.tertiaryColor && (
-                      <span className="flex-1" style={{ backgroundColor: boat.tertiaryColor }} />
+                    {showThird && (
+                      <span className="w-4" style={{ backgroundColor: cAccent }} />
                     )}
                   </div>
                   <div className="mt-1.5">
@@ -955,10 +1068,10 @@ export function LogungMenus({
                         active ? 'text-white' : 'text-slate-100'
                       }`}
                     >
-                      {boat.name}
+                      {boatLivery.customText.trim() || boat.name}
                     </div>
                     <div className="mt-0.5 truncate text-[10px] font-medium text-slate-400">
-                      {boat.engineHp} HP · {boat.colorLabel}
+                      {boat.engineHp} HP · {boatCustom ? 'Custom' : boat.colorLabel}
                     </div>
                   </div>
                 </button>
@@ -1002,7 +1115,7 @@ export function LogungMenus({
               <div className="text-[10px] font-extrabold tracking-[0.22em] text-cyan-400 uppercase">
                 DOLPHIN STUDIO · CAREER MODE
               </div>
-              <h2 className="text-lg font-black sm:text-xl">Kompetisi Waduk Logung</h2>
+              <h2 className="text-lg font-black sm:text-xl">Kompetisi BENDUNG LOGUNG</h2>
             </div>
             <button
               type="button"
@@ -1163,7 +1276,7 @@ export function LogungMenus({
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => startConfigured('quick_race', 'Quick Race · Waduk Logung')}
+                onClick={() => startConfigured('quick_race', 'Quick Race · BENDUNG LOGUNG')}
                 className="flex items-center justify-center gap-2 rounded-xl bg-[#1459d1] py-2.5 text-xs font-black text-white hover:bg-[#1d6bf3] cursor-pointer sm:py-3"
               >
                 <Flag className="h-4 w-4" />
@@ -1316,35 +1429,20 @@ export function LogungMenus({
               </button>
             )}
 
-            {/* Custom Hull Paint Swatches */}
+            {/* Custom Livery & Paint Editor */}
             {isUnlocked && (
-              <div>
-                <div className="mb-1.5 text-[10px] font-extrabold tracking-widest text-slate-400 uppercase">
-                  Warna Cat Lambung ({selectedBoat.colorLabel})
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {PAINT_SWATCHES.map((sw) => {
-                    const savedOverride = profile.boatColors[selectedBoat.id] ?? '';
-                    const selected = savedOverride === sw.primary;
-                    return (
-                      <button
-                        key={sw.name}
-                        type="button"
-                        title={sw.name}
-                        onClick={() => onSetBoatColor(selectedBoat.id, sw.primary)}
-                        className={`h-8 w-8 overflow-hidden rounded-lg border-2 cursor-pointer ${
-                          selected ? 'border-white scale-110' : 'border-slate-700'
-                        }`}
-                        style={{
-                          background:
-                            sw.primary === ''
-                              ? `linear-gradient(135deg, ${selectedBoat.defaultColor} 50%, ${selectedBoat.secondaryColor} 50%)`
-                              : sw.primary,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+                <BoatLiveryEditor
+                  boat={selectedBoat}
+                  livery={getBoatLivery(profile, selectedBoat.id)}
+                  onChange={(nextLivery) => {
+                    if (onSetBoatLivery) {
+                      onSetBoatLivery(selectedBoat.id, nextLivery);
+                    } else {
+                      onSetBoatColor(selectedBoat.id, nextLivery.primaryColor);
+                    }
+                  }}
+                />
               </div>
             )}
 
@@ -1408,7 +1506,7 @@ export function LogungMenus({
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1459d1] py-3 text-xs font-black tracking-wider text-white hover:bg-[#1d6bf3] cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
-              <span>TURUN KE WADUK LOGUNG</span>
+              <span>TURUN KE BENDUNG LOGUNG</span>
             </button>
           </div>
         </div>
@@ -1425,7 +1523,7 @@ export function LogungMenus({
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#030816]/86 p-2 text-white sm:p-4">
           <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-cyan-500/40 bg-[#061026] shadow-2xl">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-4 py-3">
-              <h2 className="text-base font-black">Peta Waduk Logung</h2>
+              <h2 className="text-base font-black">Peta BENDUNG LOGUNG</h2>
               <button
                 type="button"
                 onClick={() => (isFromPause && onCloseOverlay ? onCloseOverlay() : onChangeScreen('main'))}
@@ -1436,7 +1534,7 @@ export function LogungMenus({
               </button>
             </div>
             <div className="p-5 text-center text-xs text-slate-300">
-              Sedang memuat data peta sirkuit Waduk Logung...
+              Sedang memuat data peta sirkuit BENDUNG LOGUNG...
             </div>
           </div>
         </div>
@@ -1471,7 +1569,7 @@ export function LogungMenus({
           <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-4 py-3 sm:px-6 sm:py-4">
             <div>
               <div className="text-[10px] font-extrabold tracking-[0.22em] text-cyan-400 uppercase">
-                PETA INTERAKTIF & GPS WADUK LOGUNG
+                PETA INTERAKTIF & GPS BENDUNG LOGUNG
               </div>
               <h2 className="text-base font-black sm:text-lg">
                 Desa Kandangmas, Kabupaten Kudus · Rekonstruksi Sirkuit 3D
@@ -1544,7 +1642,7 @@ export function LogungMenus({
                 </g>
               </svg>
               <div className="mt-2 text-[10px] text-slate-400">
-                Catatan: Peta merupakan rekonstruksi artistik kawasan wisata & bendungan Waduk Logung Kudus.
+                Catatan: Peta merupakan rekonstruksi artistik kawasan wisata BENDUNG LOGUNG Kudus.
               </div>
             </div>
 
@@ -1751,7 +1849,7 @@ export function LogungMenus({
 
                 <div className="rounded-xl border border-slate-800 bg-[#08152f] p-3">
                   <div className="mb-2 text-[11px] font-bold text-slate-300 uppercase">
-                    Cuaca Waduk Logung
+                    Cuaca BENDUNG LOGUNG
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(
@@ -1867,7 +1965,7 @@ export function LogungMenus({
                             const boatLabel = formatBoatNameForDisplay(selectedBoat.name);
                             const utter = new SpeechSynthesisUtterance(
                               normalizeTextForIndonesianTts(
-                                `Halo pemirsa! Siaran langsung balap speedboat Waduk Logung Kudus bersama ${boatLabel} siap dimulai! Gas poll!`
+                                `Halo pemirsa! Siaran langsung balap speedboat BENDUNG LOGUNG Kudus bersama ${boatLabel} siap dimulai! Gas poll!`
                               )
                             );
                             utter.lang = 'id-ID';
@@ -2052,12 +2150,13 @@ export function LogungMenus({
                       <div className="flex flex-col gap-2.5 rounded-xl border border-cyan-500/35 bg-[#040c1d] p-2.5">
                         <div>
                           <div className="mb-1 text-[10px] font-extrabold tracking-wider text-cyan-400 uppercase">
-                            Metode Kontrol Sentuh
+                            Metode Kontrol Sentuh (Android / Layar Sentuh)
                           </div>
-                          <div className="grid grid-cols-3 gap-1.5">
+                          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                             {(
                               [
                                 ['buttons', 'Tombol'],
+                                ['wheel', 'Stir Bulat'],
                                 ['joystick', 'Joystick'],
                                 ['gyro', 'Gyro Tilt'],
                               ] as [ControlScheme, string][]
@@ -2068,7 +2167,7 @@ export function LogungMenus({
                                 onClick={() =>
                                   setDraftSettings((s) => ({ ...s, controlScheme: m }))
                                 }
-                                className={`rounded-lg border py-1.5 text-[11px] font-extrabold cursor-pointer ${
+                                className={`rounded-lg border py-1.5 px-1 text-[11px] font-extrabold whitespace-nowrap cursor-pointer ${
                                   draftSettings.controlScheme === m
                                     ? 'border-cyan-400 bg-[#1459d1] text-white'
                                     : 'border-slate-700 bg-slate-900 text-slate-300'
@@ -2252,7 +2351,11 @@ export function LogungMenus({
                               selectedHudEl === 'steer' ? 'ring-2 ring-amber-400 z-20' : 'z-10'
                             }`}
                           >
-                            {draftSettings.controlScheme === 'joystick' ? (
+                            {draftSettings.controlScheme === 'wheel' ? (
+                              <div className="pointer-events-none flex h-14 w-14 items-center justify-center rounded-full bg-slate-950/60 p-1">
+                                <SteeringWheelGraphic className="h-full w-full" />
+                              </div>
+                            ) : draftSettings.controlScheme === 'joystick' ? (
                               <div className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 border-cyan-400 bg-slate-950/80">
                                 <div className="h-5 w-5 rounded-full border border-white bg-[#1459d1]" />
                               </div>
@@ -2665,7 +2768,7 @@ export function LogungMenus({
             </div>
             <div>
               <span className="text-slate-400">Special Thanks: </span>
-              <strong className="text-white">Waduk Logung Kudus</strong>
+              <strong className="text-white">BENDUNG LOGUNG Kudus</strong>
             </div>
             <div className="pt-1 text-[10px] text-slate-400">
               Copyright © Dolphin Studio. All Rights Reserved.

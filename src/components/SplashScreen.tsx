@@ -96,7 +96,7 @@ export function SplashScreen({
               DOLPHIN STUDIO
             </div>
             <div className="text-[10px] font-medium text-slate-400">
-              Waduk Logung · Desa Kandangmas · Kudus
+              BENDUNG LOGUNG · Desa Kandangmas · Kudus
             </div>
           </div>
         </div>

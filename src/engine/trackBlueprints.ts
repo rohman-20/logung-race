@@ -57,25 +57,25 @@ export interface TrackBlueprint {
   previewPoints: { x: number; z: number }[];
 }
 
-// Track #1 preserves the iconic classic Waduk Logung Championship circuit
+// Track #1 preserves the iconic classic Waduk Logung Championship circuit — expanded 1.6x (~2,050m) for grand open-lake scale!
 export const CLASSIC_TRACK_1_WAYPOINTS: [number, number, number][] = [
-  [0, 0, -145],
-  [8, 0, -55],
-  [20, 0, 50],
-  [85, 0, 145],
-  [165, 0, 178],
-  [235, 0, 130],
-  [255, 0, 35],
-  [195, 0, -35],
-  [225, 0, -135],
-  [155, 0, -225],
-  [45, 0, -248],
-  [-85, 0, -215],
-  [-172, 0, -135],
-  [-168, 0, -25],
-  [-105, 0, 40],
-  [-92, 0, -68],
-  [-48, 0, -165],
+  [-27, 0, -217],
+  [-14, 0, -73],
+  [5, 0, 95],
+  [109, 0, 247],
+  [237, 0, 300],
+  [349, 0, 223],
+  [381, 0, 71],
+  [285, 0, -41],
+  [333, 0, -201],
+  [221, 0, -345],
+  [45, 0, -382],
+  [-163, 0, -329],
+  [-302, 0, -201],
+  [-296, 0, -25],
+  [-195, 0, 79],
+  [-174, 0, -94],
+  [-104, 0, -249],
 ];
 
 function seededRandom(seed: number): () => number {
@@ -362,18 +362,19 @@ export function getTrackBlueprint(rawTrackId = 1): TrackBlueprint {
 
     const nPts = arch.pointCount;
     const startRot = (variantTier * 0.63 + archIdx * 0.41 + rand() * 0.45) % (Math.PI * 2);
-    const cx = 24 + (rand() - 0.5) * 46;
-    const cz = -32 + (rand() - 0.5) * 42;
+    const cx = 36 + (rand() - 0.5) * 68;
+    const cz = -38 + (rand() - 0.5) * 64;
 
+    const worldScale = 1.58;
     const sx = arch.scaleX * (0.92 + rand() * 0.16);
     const sz = arch.scaleZ * (0.92 + rand() * 0.16);
-    const rBase = arch.baseRadius * (0.94 + rand() * 0.12);
+    const rBase = arch.baseRadius * worldScale * (0.94 + rand() * 0.12);
 
-    const a1 = arch.a1 * (0.75 + rand() * 0.55);
-    const a2 = arch.a2 * (0.78 + rand() * 0.48);
-    const a3 = arch.a3 * (0.78 + rand() * 0.48);
-    const a4 = arch.a4 * (0.75 + rand() * 0.55);
-    const a5 = arch.a5 * (0.70 + rand() * 0.65);
+    const a1 = arch.a1 * worldScale * (0.75 + rand() * 0.55);
+    const a2 = arch.a2 * worldScale * (0.78 + rand() * 0.48);
+    const a3 = arch.a3 * worldScale * (0.78 + rand() * 0.48);
+    const a4 = arch.a4 * worldScale * (0.75 + rand() * 0.55);
+    const a5 = arch.a5 * worldScale * (0.70 + rand() * 0.65);
 
     const p1 = rand() * Math.PI * 2;
     const p2 = arch.p2 + variantTier * 0.47 + (rand() - 0.5) * 0.4;
@@ -393,34 +394,33 @@ export function getTrackBlueprint(rawTrackId = 1): TrackBlueprint {
         a4 * Math.cos(4 * theta + p4) +
         a5 * Math.cos(5 * theta + p5);
 
-      // Strictly star-shaped lower bound guarantees ZERO self-intersections!
-      r = Math.max(82, Math.min(238, r));
+      // Strictly star-shaped lower bound guarantees ZERO self-intersections across the wide reservoir!
+      r = Math.max(132, Math.min(378, r));
 
       let x = cx + Math.cos(theta) * r * sx;
       let z = cz + Math.sin(theta) * r * sz;
 
-      // Keep every waypoint safely inside Waduk Logung water basin and well south of the Dam wall (z = 238)
-      x = Math.max(-226, Math.min(252, x));
-      z = Math.max(-252, Math.min(182, z));
+      // Keep every waypoint safely inside expanded Waduk Logung open basin and well North of the South Dam wall (z = -490)
+      x = Math.max(-345, Math.min(410, x));
+      z = Math.max(-385, Math.min(310, z));
 
       rawPts.push([Math.round(x), 0, Math.round(z)]);
     }
 
     waypoints = rawPts;
 
-    // Place central island cleanly inside the center pocket of the star-shaped loop
+    // Place central open-lake waypoint cleanly inside the wide basin
     islandCenter = [cx, cz];
-    islandRadius = 24 + (trackId % 4) * 4;
-    // Place secondary peninsula safely outside or tucked in a cove
-    peninsulaCenter = [cx + Math.cos(startRot + 1.2) * 32, cz + Math.sin(startRot + 1.2) * 28];
-    peninsulaRadius = 20;
+    islandRadius = 36 + (trackId % 4) * 6;
+    peninsulaCenter = [cx + Math.cos(startRot + 1.2) * 52, cz + Math.sin(startRot + 1.2) * 44];
+    peninsulaRadius = 28;
   }
 
-  // Channel width tightens slightly on higher tiers (still generous & fun for 4 boats)
+  // Generous wide open-lake racing channels that scale smoothly with tier difficulty
   const tierFactor = idx / 99; // 0..1
   const baseHalfWidth =
-    trackId === 1 ? 28 : Math.round((28.5 - tierFactor * 5.0 + (rand() - 0.5) * 2.2) * 10) / 10;
-  const widthWaveAmp = trackId === 1 ? 4.0 : 2.5 + rand() * 2.8;
+    trackId === 1 ? 38 : Math.round((38.5 - tierFactor * 6.0 + (rand() - 0.5) * 2.5) * 10) / 10;
+  const widthWaveAmp = trackId === 1 ? 5.2 : 3.2 + rand() * 3.4;
 
   // Obstacle profile & formation vary uniquely across tracks
   const profileIdx =
